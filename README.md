@@ -20,6 +20,11 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 
 **Status:** maintained. Originally created by [Anoniemerd](https://github.com/anoniemerd); the repository moved to
 luuvasara/ticc-dash in December 2026. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+**Background:** TICC-DASH grew out of anoniemerd's Chrony NTP Web Interface, written because checking which clients use
+an NTP server meant an SSH session and `sudo chronyc clients` every time. Version 2 was announced on
+[r/selfhosted on 2025-08-16](https://www.reddit.com/r/selfhosted/comments/1mrrj0i/chrony_ntp_web_interface_v2/)
+([archived copy](https://web.archive.org/web/20250818020714/https://www.reddit.com/r/selfhosted/comments/1mrrj0i/chrony_ntp_web_interface_v2/)).
 ---
 
 ## 🔗 Quick links
