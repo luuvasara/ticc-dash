@@ -663,22 +663,28 @@ def dashboard():
                     <td class="last-cell">${esc(humanLast(r.Last))}</td>
                 </tr>${open?detailHTML(r):""}`; }
 
-            function updateExpandToggleVisual(){ const total=$("#client-tbody .client-row").length; const openCnt=openSet.size; $("#expand-toggle").prop("checked", total>0 && openCnt===total); }
+            // Rows are keyed by address. chronyc can list the same hostname twice (one host with an IPv4 and an
+            // IPv6 address), and openSet can hold addresses that are no longer listed or are hidden by the search,
+            // so count the open rows on the page instead of using openSet.size (issue #7).
+            function rowsFor(addr){ return $("#client-tbody .client-row").filter(function(){ return $(this).attr("data-addr")===addr; }); }
+            function openRow($r){ if($r.next().hasClass("detail-row")) return; const a=$r.attr("data-addr"); const r=cache.find(x=>x.addr===a); if(!r) return; $r.find(".caret").text("▲"); $(detailHTML(r)).insertAfter($r); }
+            function closeRow($r){ $r.find(".caret").text("▼"); if($r.next().hasClass("detail-row")) $r.next().remove(); }
+            function updateExpandToggleVisual(){ const $rows=$("#client-tbody .client-row"); const openCnt=$rows.filter(function(){ return openSet.has($(this).attr("data-addr")); }).length; $("#expand-toggle").prop("checked", $rows.length>0 && openCnt===$rows.length); }
 
             function bindHandlers(){
                 $("#client-tbody .client-row").off("click").on("click", function(e){
                     if($(e.target).closest("a,button,select,input,label").length) return;
-                    const $row=$(this), addr=$row.attr("data-addr"), isOpen=openSet.has(addr);
-                    if(isOpen){ $row.find(".caret").text("▼"); if($row.next().hasClass("detail-row")) $row.next().remove(); openSet.delete(addr); }
-                    else { $row.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===addr))).insertAfter($row); openSet.add(addr); }
+                    const addr=$(this).attr("data-addr"), isOpen=openSet.has(addr);
+                    if(isOpen){ rowsFor(addr).each(function(){ closeRow($(this)); }); openSet.delete(addr); }
+                    else { rowsFor(addr).each(function(){ openRow($(this)); }); openSet.add(addr); }
                     saveOpenSet(openSet); updateExpandToggleVisual();
                 });
 
                 $("#expand-toggle").off("change").on("change", function(){
                     if(this.checked){
-                        $("#client-tbody .client-row").each(function(){ const $r=$(this), a=$r.attr("data-addr"); if(!openSet.has(a)){ $r.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===a))).insertAfter($r); openSet.add(a); }});
+                        $("#client-tbody .client-row").each(function(){ const $r=$(this); openRow($r); openSet.add($r.attr("data-addr")); });
                     }else{
-                        $("#client-tbody .client-row .caret").text("▼"); $("#client-tbody tr.detail-row").remove(); openSet=new Set();
+                        $("#client-tbody .client-row").each(function(){ const $r=$(this); closeRow($r); openSet.delete($r.attr("data-addr")); });
                     }
                     saveOpenSet(openSet); updateExpandToggleVisual();
                 });
