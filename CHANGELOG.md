@@ -20,6 +20,8 @@ Versions are dates (yyyy.mm.dd plus a letter for more than one release on a day)
 - The page works without internet access: Bootstrap, jQuery and Chart.js are served from `static/vendor/` (#14).
 - The documentation from ticc-dash.org is now in [docs/](docs/index.md) (#15).
 - A chronyc error is shown in the client table instead of an empty list.
+- A container image for amd64, arm64 and armv7 is published to ghcr.io/luuvasara/ticc-dash with each release
+  (the release workflow from #9 now uses the GitHub registry and needs no secrets).
 - Tests with a fake chronyc, and a CI workflow. The idea of a mock chronyc comes from the ChronoGuard fork by OneByJorah.
 
 ### Fixed
