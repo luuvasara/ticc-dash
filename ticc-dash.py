@@ -342,9 +342,9 @@ def dashboard():
         <link rel="icon" type="image/png" href="/static/img/favicon.png"/>
         <link rel="icon" type="image/png" href="/static/img/ticc-dash-logo.png"/>
 
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
-        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+        <link rel="stylesheet" href="/static/vendor/bootstrap-5.3.0.min.css"/>
+        <script src="/static/vendor/jquery-3.6.0.min.js"></script>
+        <script src="/static/vendor/chart-4.4.1.umd.js"></script>
         <style>
             :root{
                 --ok:#198754; --warn:#ffc107; --bad:#dc3545;

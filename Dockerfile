@@ -9,6 +9,7 @@ RUN apk add --no-cache \
     python3 py3-flask py3-gunicorn chrony tzdata
 
 COPY ticc-dash.py /server/
+COPY static /server/static
 
 ENV CHRONY_USE_SUDO=false
 ENV CHRONY_SOCKET=/var/run/chronyd.sock

@@ -20,6 +20,8 @@ SUDOERS_FILE="/etc/sudoers.d/ticc-dash"
 # Sources in repo
 REPO_RAW_PY="https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/ticc-dash.py"
 REPO_RAW_LOGO="https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/static/img/ticc-dash-logo.png"
+REPO_RAW_VENDOR="https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/static/vendor"
+VENDOR_FILES="bootstrap-5.3.0.min.css jquery-3.6.0.min.js chart-4.4.1.umd.js LICENSE.bootstrap LICENSE.jquery LICENSE.chartjs"
 
 USER_NAME="$(whoami)"
 
@@ -59,7 +61,7 @@ fi
 
 # 3) Project dir
 log "📁 Creating project directory at $APP_DIR..."
-run "sudo mkdir -p '$APP_DIR/static/img'"
+run "sudo mkdir -p '$APP_DIR/static/img' '$APP_DIR/static/vendor'"
 run "sudo chown -R '$USER_NAME':'$USER_NAME' '$APP_DIR'"
 ok "✅ Project directory ready."
 
@@ -87,6 +89,16 @@ else
   run "curl -fsSL '$REPO_RAW_LOGO' -o '$APP_DIR/static/img/ticc-dash-logo.png'"
   ok "✅ Logo downloaded to $APP_DIR/static/img/ticc-dash-logo.png"
 fi
+
+log "📦 Downloading page assets (Bootstrap, jQuery, Chart.js), so the page loads without internet access..."
+for f in $VENDOR_FILES; do
+  if [ -f "$APP_DIR/static/vendor/$f" ]; then
+    warn "ℹ️  static/vendor/$f already exists, skipping download."
+  else
+    run "curl -fsSL '$REPO_RAW_VENDOR/$f' -o '$APP_DIR/static/vendor/$f'"
+  fi
+done
+ok "✅ Page assets in $APP_DIR/static/vendor"
 
 # 6) systemd service
 log "⚙️  Creating systemd service..."
