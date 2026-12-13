@@ -27,6 +27,7 @@ The project was previously known as **Chrony NTP Web Interface V2**. As the code
 
 ### About the author
 
-Built and maintained by [Anoniemerd](https://github.com/anoniemerd). Contributions, issues, and ideas are always welcome.
+Originally created by [anoniemerd](https://github.com/anoniemerd). Now maintained by [luuvasara](https://github.com/luuvasara).
+Contributions, issues, and ideas are always welcome.
 
 Official GitHub Repository: [github.com/luuvasara/ticc-dash](https://github.com/luuvasara/ticc-dash) (moved from github.com/anoniemerd/ticc-dash in December 2026)
