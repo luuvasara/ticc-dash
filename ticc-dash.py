@@ -620,6 +620,9 @@ def dashboard():
             function sevLabel(s){ return s===2?"Critical":(s===1?"Warning":"OK"); }
             function iconForAddr(a){ if(/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(a)) return "🌐"; if(/^[0-9a-fA-F:]+$/.test(a)) return "🔗"; return "💻"; }
 
+            // Client fields come from chronyc; hostnames come from reverse DNS, which the client's network controls.
+            // Escape them before they go into HTML.
+            function esc(v){ return String(v==null?"":v).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
             function loadOpenSet(){ try{ return new Set(JSON.parse(localStorage.getItem(OPEN_KEY)||"[]")); }catch(e){ return new Set(); } }
             function saveOpenSet(s){ try{ localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); }catch(e){} }
             let openSet=loadOpenSet();
@@ -640,24 +643,24 @@ def dashboard():
             function updateSummary(rows){ let ok=0,w=0,b=0; rows.forEach(r=>{ const s=severity(r); if(s===0) ok++; else if(s===1) w++; else b++; }); $("#count-ok").text(ok); $("#count-warn").text(w); $("#count-bad").text(b); }
 
             function detailHTML(r){ return `
-                <tr class="detail-row" data-detail-for="${r.addr}"><td></td><td colspan="8">
+                <tr class="detail-row" data-detail-for="${esc(r.addr)}"><td></td><td colspan="8">
                     <div class="metrics">
-                        <div class="metric"><div class="label">🕙 NTP Packets</div><div class="value">${r.NTP||"-"}</div></div>
-                        <div class="metric"><div class="label">📉 Dropped Packets</div><div class="value">${r.Drop||"-"}</div></div>
-                        <div class="metric"><div class="label">📨 Command Packets</div><div class="value">${r.Cmd||"-"}</div></div>
-                        <div class="metric"><div class="label">🔄 Interval</div><div class="value">${r.Int||"-"}</div></div>
-                        <div class="metric"><div class="label">👁️ Last Seen</div><div class="value">${humanLast(r.Last)}</div></div>
-                        <div class="metric"><div class="label">🌐 IP Address</div><div class="value">${r.ip||"-"}</div></div>
+                        <div class="metric"><div class="label">🕙 NTP Packets</div><div class="value">${esc(r.NTP||"-")}</div></div>
+                        <div class="metric"><div class="label">📉 Dropped Packets</div><div class="value">${esc(r.Drop||"-")}</div></div>
+                        <div class="metric"><div class="label">📨 Command Packets</div><div class="value">${esc(r.Cmd||"-")}</div></div>
+                        <div class="metric"><div class="label">🔄 Interval</div><div class="value">${esc(r.Int||"-")}</div></div>
+                        <div class="metric"><div class="label">👁️ Last Seen</div><div class="value">${esc(humanLast(r.Last))}</div></div>
+                        <div class="metric"><div class="label">🌐 IP Address</div><div class="value">${esc(r.ip||"-")}</div></div>
                     </div>
                 </td></tr>`; }
             function rowHTML(r){ const sev=severity(r), addr=r.addr||"", open=openSet.has(addr), caret=open?"▲":"▼"; return `
-                <tr class="client-row sev-${sev}" data-addr="${addr}">
+                <tr class="client-row sev-${sev}" data-addr="${esc(addr)}">
                     <td class="caret-cell"><span class="caret">${caret}</span></td>
-                    <td class="addr-cell" title="${addr}">${iconForAddr(addr)}&nbsp; ${addr}</td>
-                    <td class="addr-cell">${r.ip||"-"}</td>
+                    <td class="addr-cell" title="${esc(addr)}">${iconForAddr(addr)}&nbsp; ${esc(addr)}</td>
+                    <td class="addr-cell">${esc(r.ip||"-")}</td>
                     <td class="text-center">${sevLabel(sev)}</td>
-                    <td class="td-num">${r.NTP||"-"}</td><td class="td-num">${r.Drop||"-"}</td><td class="td-num">${r.Cmd||"-"}</td><td class="td-num">${r.Int||"-"}</td>
-                    <td class="last-cell">${humanLast(r.Last)}</td>
+                    <td class="td-num">${esc(r.NTP||"-")}</td><td class="td-num">${esc(r.Drop||"-")}</td><td class="td-num">${esc(r.Cmd||"-")}</td><td class="td-num">${esc(r.Int||"-")}</td>
+                    <td class="last-cell">${esc(humanLast(r.Last))}</td>
                 </tr>${open?detailHTML(r):""}`; }
 
             function updateExpandToggleVisual(){ const total=$("#client-tbody .client-row").length; const openCnt=openSet.size; $("#expand-toggle").prop("checked", total>0 && openCnt===total); }
@@ -665,15 +668,15 @@ def dashboard():
             function bindHandlers(){
                 $("#client-tbody .client-row").off("click").on("click", function(e){
                     if($(e.target).closest("a,button,select,input,label").length) return;
-                    const $row=$(this), addr=$row.data("addr"), isOpen=openSet.has(addr);
-                    if(isOpen){ $row.find(".caret").text("▼"); $(`tr.detail-row[data-detail-for="${addr}"]`).remove(); openSet.delete(addr); }
+                    const $row=$(this), addr=$row.attr("data-addr"), isOpen=openSet.has(addr);
+                    if(isOpen){ $row.find(".caret").text("▼"); if($row.next().hasClass("detail-row")) $row.next().remove(); openSet.delete(addr); }
                     else { $row.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===addr))).insertAfter($row); openSet.add(addr); }
                     saveOpenSet(openSet); updateExpandToggleVisual();
                 });
 
                 $("#expand-toggle").off("change").on("change", function(){
                     if(this.checked){
-                        $("#client-tbody .client-row").each(function(){ const $r=$(this), a=$r.data("addr"); if(!openSet.has(a)){ $r.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===a))).insertAfter($r); openSet.add(a); }});
+                        $("#client-tbody .client-row").each(function(){ const $r=$(this), a=$r.attr("data-addr"); if(!openSet.has(a)){ $r.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===a))).insertAfter($r); openSet.add(a); }});
                     }else{
                         $("#client-tbody .client-row .caret").text("▼"); $("#client-tbody tr.detail-row").remove(); openSet=new Set();
                     }
