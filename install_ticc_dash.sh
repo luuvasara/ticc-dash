@@ -100,9 +100,6 @@ run "source '$VENV_DIR/bin/activate' && pip install --upgrade pip && pip install
 ok "✅ Virtual environment ready."
 
 # 5) App + Logo
-log "⬇️  Downloading application file..."
-fetch "$REPO_RAW_PY" "$APP_DIR/ticc-dash.py"
-
 log "🎨 Downloading logo asset..."
 fetch "$REPO_RAW_LOGO" "$APP_DIR/static/img/ticc-dash-logo.png"
 
@@ -111,6 +108,10 @@ for f in $VENDOR_FILES; do
   fetch "$REPO_RAW_VENDOR/$f" "$APP_DIR/static/vendor/$f"
 done
 ok "✅ Page assets in $APP_DIR/static/vendor"
+
+# The application last: if an asset download fails, the installed version keeps running with what it needs.
+log "⬇️  Downloading application file..."
+fetch "$REPO_RAW_PY" "$APP_DIR/ticc-dash.py"
 
 # 6) systemd service
 log "⚙️  Creating systemd service..."

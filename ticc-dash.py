@@ -57,6 +57,10 @@ def hostname_for(ip):
     if not resolve_names:
         return ""
     with _names_lock:
+        if len(_names) > 4096:  # clients come and go: drop expired names so the cache stays bounded
+            now = time.monotonic()
+            for k in [k for k, v in _names.items() if v[1] < now]:
+                del _names[k]
         hit = _names.get(ip)
         if (hit is None or hit[1] < time.monotonic()) and ip not in _pending:
             _pending.add(ip)
@@ -199,7 +203,10 @@ def get_gps():
             s.sendall(b'?WATCH={"enable":true,"json":true}\n')
             buf, tpv, sky, deadline = b"", None, None, time.time() + 3
             while time.time() < deadline and not (tpv and sky):
-                chunk = s.recv(4096)
+                try:
+                    chunk = s.recv(4096)
+                except socket.timeout:  # gpsd paused: keep the reports already received
+                    break
                 if not chunk:
                     break
                 buf += chunk
@@ -658,12 +665,15 @@ def dashboard():
             let openSet=loadOpenSet();
 
             function ipTuple(a){ if(!/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(a)) return null; return a.split(".").map(n=>parseInt(n,10)); }
+            // IPv6 as 8 numbers (expands ::), so 2001:db8::2 sorts before 2001:db8::10; null if not IPv6
+            function ip6Tuple(a){ if(!/^[0-9a-fA-F:]+$/.test(a)||a.indexOf(":")<0) return null; const [l,r]=a.split("::"); const L=l?l.split(":"):[], R=r!==undefined&&r?r.split(":"):[]; if(r===undefined&&L.length!==8) return null; const z=Array(8-L.length-R.length).fill("0"); return [...L,...z,...R].map(h=>parseInt(h,16)); }
             function sortRows(rows, mode){
                 if(mode==="hostname"){
                     rows.sort((a,b)=>{ const A=(a.host||"").toLowerCase(), B=(b.host||"").toLowerCase(); if(A&&!B) return -1; if(!A&&B) return 1; return A.localeCompare(B) || (a.addr||"").localeCompare(b.addr||""); });
                 }
                 else if(mode==="ip_order"){
-                    rows.sort((a,b)=>{ const A=ipTuple(a.ip||""),B=ipTuple(b.ip||""); if(A&&B){ for(let i=0;i<4;i++){ if(A[i]!=B[i]) return A[i]-B[i]; } return 0; } if(A&&!B) return -1; if(!A&&B) return 1; return (a.ip||"").localeCompare(b.ip||""); });
+                    rows.sort((a,b)=>{ const A=ipTuple(a.ip||""),B=ipTuple(b.ip||""); if(A&&B){ for(let i=0;i<4;i++){ if(A[i]!=B[i]) return A[i]-B[i]; } return 0; } if(A&&!B) return -1; if(!A&&B) return 1;
+                        const C=ip6Tuple(a.ip||""),D=ip6Tuple(b.ip||""); if(C&&D){ for(let i=0;i<8;i++){ if(C[i]!=D[i]) return C[i]-D[i]; } return 0; } if(C&&!D) return -1; if(!C&&D) return 1; return (a.ip||"").localeCompare(b.ip||""); });
                 } else if(mode==="drop_desc"){ rows.sort((a,b)=> toInt(b.Drop)-toInt(a.Drop)); }
                 else if(mode==="last_recent"){ rows.sort((a,b)=>{ const as=lastToSeconds(a.Last), bs=lastToSeconds(b.Last); if(as===null&&bs===null) return 0; if(as===null) return 1; if(bs===null) return -1; return as-bs; }); }
                 else if(mode==="ntp_packets"){ rows.sort((a,b)=> toInt(b.NTP)-toInt(a.NTP)); }
@@ -779,7 +789,7 @@ def dashboard():
             function applySync(p){
                 $("#sync-card").removeClass("lvl-ok lvl-warn lvl-bad").addClass("lvl-"+(p.level||"bad"));
                 $("#sync-title").text(p.title||"-"); $("#sync-detail").text(p.detail||"");
-                const t=p.tracking; if(!t) return;
+                const t=p.tracking; if(!t){ $("[id^=sm-]").text("-"); $("#src-tbody").empty(); return; }  // no stale values under an error
                 $("#sm-ref").text(t.ref_name&&t.ref_name!==t.ref_id ? t.ref_name : (t.ref_name||"-"));
                 $("#sm-stratum").text(t.stratum);
                 $("#sm-offset").text(fmtSec(t.system_offset,true)+(t.system_offset>=0?" ahead":" behind"));
@@ -823,7 +833,7 @@ def dashboard():
                 const names=[...new Set(pts.flatMap(p=>Object.keys(p.src)))].sort();
                 const srcSets=names.map(n=>{
                     const data=pts.map(p=>({x:p.t*1000, y: n in p.src ? us(p.src[n]) : null}));
-                    const vals=data.map(d=>Math.abs(d.y)).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
+                    const vals=data.filter(d=>d.y!==null).map(d=>Math.abs(d.y)).sort((a,b)=>a-b);
                     const median=vals.length?vals[Math.floor(vals.length/2)]:0;
                     // coarse sources (e.g. NMEA, ms-level) would flatten the rest; start them hidden
                     return ds(n, colorFor(n), data, {hidden: median>1000});
@@ -844,7 +854,8 @@ def dashboard():
                 $("#history-note").text(since+" · "+pts.length+" points, "+h.interval+" s each");
             }
             let lastHist=null;
-            function refreshHistory(){ if(typeof Chart==="undefined") return; $.getJSON("/sync/history",{range:histRange},function(h){ lastHist=h; buildCharts(h); }); }
+            let histGen=0;
+            function refreshHistory(){ if(typeof Chart==="undefined") return; const gen=++histGen; $.getJSON("/sync/history",{range:histRange},function(h){ if(gen!==histGen) return; lastHist=h; buildCharts(h); }); }  // a slower, older request must not overwrite a newer range
             $("#range-group").on("click","button",function(){ $("#range-group button").removeClass("active"); $(this).addClass("active"); histRange=parseInt($(this).data("range"),10); refreshHistory(); });
             $("#theme-toggle").on("change", function(){ if(lastHist) buildCharts(lastHist); });
 
