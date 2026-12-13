@@ -4,7 +4,8 @@
 #  - Installs into /opt/ticc-dash
 #  - Uses current user
 #  - Creates venv and installs Flask + Gunicorn
-#  - Downloads ticc-dash.py + logo from GitHub
+#  - Downloads ticc-dash.py, logo and page assets from GitHub;
+#    a re-run replaces files that changed (previous copy kept as .bak)
 #  - Sets up and enables a systemd service
 # ==========================================
 
@@ -18,8 +19,10 @@ SERVICE_FILE="/etc/systemd/system/$SERVICE_NAME"
 SUDOERS_FILE="/etc/sudoers.d/ticc-dash"
 
 # Sources in repo
-REPO_RAW_PY="https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/ticc-dash.py"
-REPO_RAW_LOGO="https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/static/img/ticc-dash-logo.png"
+REPO_RAW_PY="https://raw.githubusercontent.com/luuvasara/ticc-dash/main/ticc-dash.py"
+REPO_RAW_LOGO="https://raw.githubusercontent.com/luuvasara/ticc-dash/main/static/img/ticc-dash-logo.png"
+REPO_RAW_VENDOR="https://raw.githubusercontent.com/luuvasara/ticc-dash/main/static/vendor"
+VENDOR_FILES="bootstrap-5.3.0.min.css jquery-3.6.0.min.js chart-4.4.1.umd.js LICENSE.bootstrap LICENSE.jquery LICENSE.chartjs"
 
 USER_NAME="$(whoami)"
 
@@ -27,6 +30,31 @@ log()  { printf "\n\033[1;34m%s\033[0m\n" "$*"; }
 ok()   { printf "\033[1;32m%s\033[0m\n" "$*"; }
 warn() { printf "\n\033[1;33m%s\033[0m\n" "$*"; }
 run()  { echo "  $*"; eval "$*"; }
+
+# fetch URL DEST: download to a temporary file next to DEST, then replace DEST only if the
+# content changed, keeping the previous copy as DEST.bak. A re-run therefore upgrades.
+fetch() {
+  local url="$1" dest="$2" tmp
+  tmp="$(mktemp "$dest.XXXXXX")"
+  if ! curl -fsSL "$url" -o "$tmp"; then
+    rm -f "$tmp"
+    echo "❌ Download failed: $url"
+    return 1
+  fi
+  if [ -f "$dest" ] && cmp -s "$tmp" "$dest"; then
+    rm -f "$tmp"
+    echo "  = $(basename "$dest") is up to date"
+  else
+    if [ -f "$dest" ]; then
+      cp -p "$dest" "$dest.bak"
+      echo "  ↑ $(basename "$dest") updated (previous copy: $(basename "$dest").bak)"
+    else
+      echo "  + $(basename "$dest") downloaded"
+    fi
+    chmod 644 "$tmp"
+    mv "$tmp" "$dest"
+  fi
+}
 
 trap 'echo "❌ Installation aborted."; exit 1' ERR
 
@@ -59,7 +87,7 @@ fi
 
 # 3) Project dir
 log "📁 Creating project directory at $APP_DIR..."
-run "sudo mkdir -p '$APP_DIR/static/img'"
+run "sudo mkdir -p '$APP_DIR/static/img' '$APP_DIR/static/vendor'"
 run "sudo chown -R '$USER_NAME':'$USER_NAME' '$APP_DIR'"
 ok "✅ Project directory ready."
 
@@ -72,21 +100,18 @@ run "source '$VENV_DIR/bin/activate' && pip install --upgrade pip && pip install
 ok "✅ Virtual environment ready."
 
 # 5) App + Logo
-log "⬇️  Downloading application file..."
-if [ -f "$APP_DIR/ticc-dash.py" ]; then
-  warn "ℹ️  ticc-dash.py already exists, skipping download."
-else
-  run "curl -fsSL '$REPO_RAW_PY' -o '$APP_DIR/ticc-dash.py'"
-  ok "✅ ticc-dash.py downloaded."
-fi
-
 log "🎨 Downloading logo asset..."
-if [ -f "$APP_DIR/static/img/ticc-dash-logo.png" ]; then
-  warn "ℹ️  Logo already exists, skipping download."
-else
-  run "curl -fsSL '$REPO_RAW_LOGO' -o '$APP_DIR/static/img/ticc-dash-logo.png'"
-  ok "✅ Logo downloaded to $APP_DIR/static/img/ticc-dash-logo.png"
-fi
+fetch "$REPO_RAW_LOGO" "$APP_DIR/static/img/ticc-dash-logo.png"
+
+log "📦 Downloading page assets (Bootstrap, jQuery, Chart.js), so the page loads without internet access..."
+for f in $VENDOR_FILES; do
+  fetch "$REPO_RAW_VENDOR/$f" "$APP_DIR/static/vendor/$f"
+done
+ok "✅ Page assets in $APP_DIR/static/vendor"
+
+# The application last: if an asset download fails, the installed version keeps running with what it needs.
+log "⬇️  Downloading application file..."
+fetch "$REPO_RAW_PY" "$APP_DIR/ticc-dash.py"
 
 # 6) systemd service
 log "⚙️  Creating systemd service..."

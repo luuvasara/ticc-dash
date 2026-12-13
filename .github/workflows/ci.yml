@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: pip install -r tests/requirements.txt
+      - name: Compile
+        run: python -m py_compile ticc-dash.py tests/bin/chronyc
+      - name: Shellcheck
+        run: shellcheck install_ticc_dash.sh uninstall_ticc_dash.sh
+      - name: Tests (the browser test is skipped without playwright)
+        run: python -m pytest -q tests
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the container image (not pushed)
+        run: docker build -t ticc-dash:ci .
+      - name: The image serves the page
+        run: |
+          docker run -d --name ticc-ci -p 5000:5000 ticc-dash:ci
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:5000/ -o page.html && break; sleep 1; done
+          grep -q 'static/vendor/jquery-3.6.0.min.js' page.html
+          curl -fsS -o /dev/null http://127.0.0.1:5000/static/vendor/chart-4.4.1.umd.js

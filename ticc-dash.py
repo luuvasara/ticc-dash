@@ -1,4 +1,5 @@
 # ticc-dash.py
+__version__ = "2026.12.14a"
 from flask import Flask, jsonify, render_template_string, request
 import subprocess
 import os
@@ -8,23 +9,63 @@ import json
 import threading
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 
 use_sudo = os.getenv("CHRONY_USE_SUDO", "true").lower() in ("true", "1")
 # Already root: sudo adds nothing, but would still log every call
 if use_sudo and os.geteuid() == 0:
     use_sudo = False
 chrony_socket = os.getenv("CHRONY_SOCKET")
+resolve_names = os.getenv("CHRONY_RESOLVE_NAMES", "true").lower() in ("true", "1")
 
 def chronyc_cmd(*args):
     cmd = ["chronyc"]
     if use_sudo:
         cmd.insert(0, "sudo")
     if chrony_socket:
-        cmd.extend(["-n", "-h", chrony_socket])
+        cmd.extend(["-h", chrony_socket])
+        if "-n" not in args:
+            cmd.append("-n")
     cmd.extend(args)
     return cmd
 
-command = chronyc_cmd("clients")
+# Clients are listed with -n: every row is keyed by its numeric address, which is unique.
+# Hostnames are looked up separately (below), so one host with an IPv4 and an IPv6 address
+# is two rows with the same name instead of two rows with the same key.
+command = chronyc_cmd("-n", "clients")
+
+# Reverse DNS cache. Lookups run in a small thread pool so a slow resolver never delays /data;
+# a client shows its hostname once the lookup has finished. Entries expire after NAME_TTL seconds.
+NAME_TTL = 3600
+_names = {}
+_pending = set()
+_names_lock = threading.Lock()
+_resolver = ThreadPoolExecutor(max_workers=4)
+
+def _lookup(ip):
+    try:
+        name = socket.gethostbyaddr(ip)[0]
+    except Exception:
+        name = ""
+    if name == ip:  # some resolvers (musl) return the address itself when there is no name
+        name = ""
+    with _names_lock:
+        _names[ip] = (name, time.monotonic() + NAME_TTL)
+        _pending.discard(ip)
+
+def hostname_for(ip):
+    if not resolve_names:
+        return ""
+    with _names_lock:
+        if len(_names) > 4096:  # clients come and go: drop expired names so the cache stays bounded
+            now = time.monotonic()
+            for k in [k for k, v in _names.items() if v[1] < now]:
+                del _names[k]
+        hit = _names.get(ip)
+        if (hit is None or hit[1] < time.monotonic()) and ip not in _pending:
+            _pending.add(ip)
+            _resolver.submit(_lookup, ip)
+        return hit[0] if hit else ""
 
 # Sync-status history: one sample every SYNC_SAMPLE_INTERVAL seconds, kept in memory
 # for SYNC_HISTORY_SECONDS (lost on restart).
@@ -50,7 +91,7 @@ def _is_ipv6(addr: str) -> bool:
     except OSError:
         return False
 
-def _parse_client_line(line: str, ip="-"):
+def _parse_client_line(line: str):
     parts = line.split()
     if not parts:
         return None
@@ -59,7 +100,8 @@ def _parse_client_line(line: str, ip="-"):
     def g(i): return f[i] if i < len(f) else ""
     return {
         "addr": addr,
-        "ip": ip,
+        "ip": addr,
+        "host": hostname_for(addr),
         "NTP": g(0),
         "Drop": g(1),
         "Int": g(2),
@@ -70,26 +112,18 @@ def _parse_client_line(line: str, ip="-"):
 
 def get_chrony_clients():
     try:
-        output = subprocess.check_output(command, universal_newlines=True)
-        numeric_command = command.copy()
-        numeric_command.insert(-1, "-n")
-        numeric_output = subprocess.check_output(numeric_command, universal_newlines=True)
+        output = subprocess.check_output(command, universal_newlines=True, timeout=5)
     except Exception as e:
         return [], 0, f"Error: {e}"
 
     lines = output.strip().split("\n")
-    numeric_lines = numeric_output.strip().split("\n")
     if len(lines) < 3:
         return [], 0, ""
 
     body = [ln.rstrip() for ln in lines[2:] if ln.strip() != ""]
-    numeric_body = [ln.rstrip() for ln in numeric_lines[2:] if ln.strip() != ""]
     parsed = []
-    for i, ln in enumerate(body):
-        ip = "-"
-        if i < len(numeric_body):
-            ip = (numeric_body[i].split() or ["-"])[0]
-        row = _parse_client_line(ln, ip)
+    for ln in body:
+        row = _parse_client_line(ln)
         if row:
             parsed.append(row)
     return parsed, len(parsed), ""
@@ -169,7 +203,10 @@ def get_gps():
             s.sendall(b'?WATCH={"enable":true,"json":true}\n')
             buf, tpv, sky, deadline = b"", None, None, time.time() + 3
             while time.time() < deadline and not (tpv and sky):
-                chunk = s.recv(4096)
+                try:
+                    chunk = s.recv(4096)
+                except socket.timeout:  # gpsd paused: keep the reports already received
+                    break
                 if not chunk:
                     break
                 buf += chunk
@@ -313,9 +350,9 @@ def dashboard():
         <link rel="icon" type="image/png" href="/static/img/favicon.png"/>
         <link rel="icon" type="image/png" href="/static/img/ticc-dash-logo.png"/>
 
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
-        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+        <link rel="stylesheet" href="/static/vendor/bootstrap-5.3.0.min.css"/>
+        <script src="/static/vendor/jquery-3.6.0.min.js"></script>
+        <script src="/static/vendor/chart-4.4.1.umd.js"></script>
         <style>
             :root{
                 --ok:#198754; --warn:#ffc107; --bad:#dc3545;
@@ -325,7 +362,7 @@ def dashboard():
                 --title-color:#8be1dd; --toolbar-bg: rgba(18,22,28,.65);
                 --toolbar-border: rgba(255,255,255,.12);
                 --pill-bg: rgba(255,255,255,.04); --pill-border: rgba(255,255,255,.08);
-                --info-bg: #0ea5e9; --info-btn-size: 22px;
+                
             }
             html[data-bs-theme="light"]{
                 --bg:#eef2f3; --card:#ffffff; --text-dim:#475569;
@@ -333,7 +370,7 @@ def dashboard():
                 --tile-bg: rgba(0,0,0,0.06); --detail-bg: rgba(0,0,0,0.03);
                 --title-color:#2c7a7b; --toolbar-bg: rgba(255,255,255,.85);
                 --toolbar-border: rgba(0,0,0,.12); --pill-bg: rgba(0,0,0,.03);
-                --pill-border: rgba(0,0,0,.08); --info-bg: #0284c7;
+                --pill-border: rgba(0,0,0,.08);
             }
 
             body { font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background: var(--bg); }
@@ -371,15 +408,9 @@ def dashboard():
             .slider::before{ content: ""; position: absolute; height: 18px; width: 18px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: .25s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
             .switch input:checked + .slider { background:#64748b; } .switch input:checked + .slider::before { transform: translateX(24px); }
             .ico{ width:18px; height:18px; opacity:.9; }
-            .info-wrap{ position: relative; }
-            .info-btn{ width: var(--info-btn-size); height: var(--info-btn-size); border-radius:50%; display:flex; align-items:center; justify-content:center;
-                background: var(--info-bg); color:#fff; font-weight:800; cursor:pointer; box-shadow: 0 3px 10px rgba(0,0,0,.2); user-select:none; line-height:1; }
-            .info-pop{ position:absolute; right: 0; top: 42px; min-width: 260px; max-width: 320px; background: var(--card); border: 1px solid var(--border);
-                color: inherit; border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 26px rgba(0,0,0,.28); display:none; z-index: 3000; }
-            .info-pop:after{ content:""; position:absolute; top:-8px; right: calc(var(--info-btn-size) / 2); width:0;height:0;
-                border-left:8px solid transparent; border-right:8px solid transparent; border-bottom:8px solid var(--card);
-                filter: drop-shadow(0 -1px 0 var(--border)); }
-            .info-pop a{ color: inherit; text-decoration: underline; }
+            .site-footer{ text-align:center; color: var(--text-dim); font-size:.8rem; line-height:1.6; margin: 28px auto 18px; padding: 0 12px; }
+            .site-footer a{ color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+            .site-footer .sep{ margin: 0 .35em; opacity:.7; }
 
             .subinfo { text-align:center; margin-bottom: 6px; line-height: 1.45rem; }
             .badge-clients { font-size: .95rem; border-radius: 999px; padding: .45rem .75rem; font-weight:700; }
@@ -464,13 +495,6 @@ def dashboard():
                 </svg>
                 <input type="checkbox" id="theme-toggle"><span class="slider"></span>
             </label>
-            <div class="info-wrap">
-                <div class="info-btn" id="infoBtn" title="Project info">i</div>
-                <div class="info-pop" id="infoPop">
-                    <strong>TICC-DASH</strong><br/>
-                    More information: <a href="https://ticc-dash.org" target="_blank" rel="noopener">ticc-dash.org</a>
-                </div>
-            </div>
         </div>
 
         <div class="page">
@@ -553,7 +577,7 @@ def dashboard():
                     <option value="ip_order">Sort by: IP Address (numeric)</option>
                     <option value="drop_desc">Sort by: Drop Count (high → low)</option>
                     <option value="last_recent">Sort by: Last Seen (recent → old)</option>
-		    <option value="ntp_packets">Sort by: NTP Packets (high → low)</option>
+                    <option value="ntp_packets">Sort by: NTP Packets (high → low)</option>
                 </select>
                 <input id="search" type="text" class="form-control" placeholder="Search clients..."/>
             </div>
@@ -589,6 +613,9 @@ def dashboard():
             </div>
         </div>
 
+        <footer class="site-footer">
+            ticc-dash {{ version }}<span class="sep">·</span>maintained by <a href="https://github.com/luuvasara" target="_blank" rel="noopener">luuvasara</a><span class="sep">·</span>originally created by <a href="https://github.com/anoniemerd" target="_blank" rel="noopener">anoniemerd</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash" target="_blank" rel="noopener">Source</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash/security/advisories/new" target="_blank" rel="noopener">Report a security issue</a>
+        </footer>
         <script>
             function applyTheme(theme){
                 $("html").attr("data-bs-theme", theme);
@@ -598,9 +625,6 @@ def dashboard():
             const savedTheme=localStorage.getItem(THEME_KEY)||"dark"; applyTheme(savedTheme);
             $("#theme-toggle").on("change", function(){ const t=this.checked?"dark":"light"; localStorage.setItem(THEME_KEY,t); applyTheme(t); });
 
-            const infoBtn=document.getElementById("infoBtn"), infoPop=document.getElementById("infoPop");
-            infoBtn.addEventListener("click",(e)=>{e.stopPropagation(); infoPop.style.display = infoPop.style.display==="block"?"none":"block";});
-            document.addEventListener("click",(e)=>{ if(!infoPop.contains(e.target) && e.target!==infoBtn){ infoPop.style.display="none"; } });
 
             function toInt(v){ const n=parseInt(v,10); return isNaN(n)?0:n; }
             function lastToSeconds(raw){
@@ -620,69 +644,81 @@ def dashboard():
             function sevLabel(s){ return s===2?"Critical":(s===1?"Warning":"OK"); }
             function iconForAddr(a){ if(/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(a)) return "🌐"; if(/^[0-9a-fA-F:]+$/.test(a)) return "🔗"; return "💻"; }
 
+            // Client fields come from chronyc; hostnames come from reverse DNS, which the client's network controls.
+            // Escape them before they go into HTML.
+            function esc(v){ return String(v==null?"":v).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
             function loadOpenSet(){ try{ return new Set(JSON.parse(localStorage.getItem(OPEN_KEY)||"[]")); }catch(e){ return new Set(); } }
             function saveOpenSet(s){ try{ localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); }catch(e){} }
             let openSet=loadOpenSet();
 
             function ipTuple(a){ if(!/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(a)) return null; return a.split(".").map(n=>parseInt(n,10)); }
+            // IPv6 as 8 numbers (expands ::), so 2001:db8::2 sorts before 2001:db8::10; null if not IPv6
+            function ip6Tuple(a){ if(!/^[0-9a-fA-F:]+$/.test(a)||a.indexOf(":")<0) return null; const [l,r]=a.split("::"); const L=l?l.split(":"):[], R=r!==undefined&&r?r.split(":"):[]; if(r===undefined&&L.length!==8) return null; const z=Array(8-L.length-R.length).fill("0"); return [...L,...z,...R].map(h=>parseInt(h,16)); }
             function sortRows(rows, mode){
                 if(mode==="hostname"){
-                    rows.sort((a,b)=>(a.addr||"").toLowerCase().localeCompare((b.addr||"").toLowerCase()));
+                    rows.sort((a,b)=>{ const A=(a.host||"").toLowerCase(), B=(b.host||"").toLowerCase(); if(A&&!B) return -1; if(!A&&B) return 1; return A.localeCompare(B) || (a.addr||"").localeCompare(b.addr||""); });
                 }
                 else if(mode==="ip_order"){
-                    rows.sort((a,b)=>{ const A=ipTuple(a.ip||""),B=ipTuple(b.ip||""); if(A&&B){ for(let i=0;i<4;i++){ if(A[i]!=B[i]) return A[i]-B[i]; } return 0; } if(A&&!B) return -1; if(!A&&B) return 1; return (a.ip||"").localeCompare(b.ip||""); });
+                    rows.sort((a,b)=>{ const A=ipTuple(a.ip||""),B=ipTuple(b.ip||""); if(A&&B){ for(let i=0;i<4;i++){ if(A[i]!=B[i]) return A[i]-B[i]; } return 0; } if(A&&!B) return -1; if(!A&&B) return 1;
+                        const C=ip6Tuple(a.ip||""),D=ip6Tuple(b.ip||""); if(C&&D){ for(let i=0;i<8;i++){ if(C[i]!=D[i]) return C[i]-D[i]; } return 0; } if(C&&!D) return -1; if(!C&&D) return 1; return (a.ip||"").localeCompare(b.ip||""); });
                 } else if(mode==="drop_desc"){ rows.sort((a,b)=> toInt(b.Drop)-toInt(a.Drop)); }
                 else if(mode==="last_recent"){ rows.sort((a,b)=>{ const as=lastToSeconds(a.Last), bs=lastToSeconds(b.Last); if(as===null&&bs===null) return 0; if(as===null) return 1; if(bs===null) return -1; return as-bs; }); }
-		else if(mode==="ntp_packets"){ rows.sort((a,b)=> toInt(b.NTP)-toInt(a.NTP)); }
+                else if(mode==="ntp_packets"){ rows.sort((a,b)=> toInt(b.NTP)-toInt(a.NTP)); }
                 return rows;
             }
 
             function updateSummary(rows){ let ok=0,w=0,b=0; rows.forEach(r=>{ const s=severity(r); if(s===0) ok++; else if(s===1) w++; else b++; }); $("#count-ok").text(ok); $("#count-warn").text(w); $("#count-bad").text(b); }
 
             function detailHTML(r){ return `
-                <tr class="detail-row" data-detail-for="${r.addr}"><td></td><td colspan="8">
+                <tr class="detail-row" data-detail-for="${esc(r.addr)}"><td></td><td colspan="8">
                     <div class="metrics">
-                        <div class="metric"><div class="label">🕙 NTP Packets</div><div class="value">${r.NTP||"-"}</div></div>
-                        <div class="metric"><div class="label">📉 Dropped Packets</div><div class="value">${r.Drop||"-"}</div></div>
-                        <div class="metric"><div class="label">📨 Command Packets</div><div class="value">${r.Cmd||"-"}</div></div>
-                        <div class="metric"><div class="label">🔄 Interval</div><div class="value">${r.Int||"-"}</div></div>
-                        <div class="metric"><div class="label">👁️ Last Seen</div><div class="value">${humanLast(r.Last)}</div></div>
-                        <div class="metric"><div class="label">🌐 IP Address</div><div class="value">${r.ip||"-"}</div></div>
+                        <div class="metric"><div class="label">🕙 NTP Packets</div><div class="value">${esc(r.NTP||"-")}</div></div>
+                        <div class="metric"><div class="label">📉 Dropped Packets</div><div class="value">${esc(r.Drop||"-")}</div></div>
+                        <div class="metric"><div class="label">📨 Command Packets</div><div class="value">${esc(r.Cmd||"-")}</div></div>
+                        <div class="metric"><div class="label">🔄 Interval</div><div class="value">${esc(r.Int||"-")}</div></div>
+                        <div class="metric"><div class="label">👁️ Last Seen</div><div class="value">${esc(humanLast(r.Last))}</div></div>
+                        <div class="metric"><div class="label">🌐 IP Address</div><div class="value">${esc(r.ip||"-")}</div></div>
                     </div>
                 </td></tr>`; }
             function rowHTML(r){ const sev=severity(r), addr=r.addr||"", open=openSet.has(addr), caret=open?"▲":"▼"; return `
-                <tr class="client-row sev-${sev}" data-addr="${addr}">
+                <tr class="client-row sev-${sev}" data-addr="${esc(addr)}">
                     <td class="caret-cell"><span class="caret">${caret}</span></td>
-                    <td class="addr-cell" title="${addr}">${iconForAddr(addr)}&nbsp; ${addr}</td>
-                    <td class="addr-cell">${r.ip||"-"}</td>
+                    <td class="addr-cell" title="${esc(r.host||addr)}">${iconForAddr(addr)}&nbsp; ${esc(r.host||"-")}</td>
+                    <td class="addr-cell">${esc(r.ip||"-")}</td>
                     <td class="text-center">${sevLabel(sev)}</td>
-                    <td class="td-num">${r.NTP||"-"}</td><td class="td-num">${r.Drop||"-"}</td><td class="td-num">${r.Cmd||"-"}</td><td class="td-num">${r.Int||"-"}</td>
-                    <td class="last-cell">${humanLast(r.Last)}</td>
+                    <td class="td-num">${esc(r.NTP||"-")}</td><td class="td-num">${esc(r.Drop||"-")}</td><td class="td-num">${esc(r.Cmd||"-")}</td><td class="td-num">${esc(r.Int||"-")}</td>
+                    <td class="last-cell">${esc(humanLast(r.Last))}</td>
                 </tr>${open?detailHTML(r):""}`; }
 
-            function updateExpandToggleVisual(){ const total=$("#client-tbody .client-row").length; const openCnt=openSet.size; $("#expand-toggle").prop("checked", total>0 && openCnt===total); }
+            // Rows are keyed by address. chronyc can list the same hostname twice (one host with an IPv4 and an
+            // IPv6 address), and openSet can hold addresses that are no longer listed or are hidden by the search,
+            // so count the open rows on the page instead of using openSet.size (issue #7).
+            function rowsFor(addr){ return $("#client-tbody .client-row").filter(function(){ return $(this).attr("data-addr")===addr; }); }
+            function openRow($r){ if($r.next().hasClass("detail-row")) return; const a=$r.attr("data-addr"); const r=cache.find(x=>x.addr===a); if(!r) return; $r.find(".caret").text("▲"); $(detailHTML(r)).insertAfter($r); }
+            function closeRow($r){ $r.find(".caret").text("▼"); if($r.next().hasClass("detail-row")) $r.next().remove(); }
+            function updateExpandToggleVisual(){ const $rows=$("#client-tbody .client-row"); const openCnt=$rows.filter(function(){ return openSet.has($(this).attr("data-addr")); }).length; $("#expand-toggle").prop("checked", $rows.length>0 && openCnt===$rows.length); }
 
             function bindHandlers(){
                 $("#client-tbody .client-row").off("click").on("click", function(e){
                     if($(e.target).closest("a,button,select,input,label").length) return;
-                    const $row=$(this), addr=$row.data("addr"), isOpen=openSet.has(addr);
-                    if(isOpen){ $row.find(".caret").text("▼"); $(`tr.detail-row[data-detail-for="${addr}"]`).remove(); openSet.delete(addr); }
-                    else { $row.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===addr))).insertAfter($row); openSet.add(addr); }
+                    const addr=$(this).attr("data-addr"), isOpen=openSet.has(addr);
+                    if(isOpen){ rowsFor(addr).each(function(){ closeRow($(this)); }); openSet.delete(addr); }
+                    else { rowsFor(addr).each(function(){ openRow($(this)); }); openSet.add(addr); }
                     saveOpenSet(openSet); updateExpandToggleVisual();
                 });
 
                 $("#expand-toggle").off("change").on("change", function(){
                     if(this.checked){
-                        $("#client-tbody .client-row").each(function(){ const $r=$(this), a=$r.data("addr"); if(!openSet.has(a)){ $r.find(".caret").text("▲"); $(detailHTML(cache.find(r=>r.addr===a))).insertAfter($r); openSet.add(a); }});
+                        $("#client-tbody .client-row").each(function(){ const $r=$(this); openRow($r); openSet.add($r.attr("data-addr")); });
                     }else{
-                        $("#client-tbody .client-row .caret").text("▼"); $("#client-tbody tr.detail-row").remove(); openSet=new Set();
+                        $("#client-tbody .client-row").each(function(){ const $r=$(this); closeRow($r); openSet.delete($r.attr("data-addr")); });
                     }
                     saveOpenSet(openSet); updateExpandToggleVisual();
                 });
             }
 
             let cache=[], lastHash="";
-            function computeHash(rows){ return rows.map(r=>[r.addr,r.NTP,r.Drop,r.Int,r.Last,r.Cmd].join("|")).join("~"); }
+            function computeHash(rows){ return rows.map(r=>[r.addr,r.host,r.NTP,r.Drop,r.Int,r.Last,r.Cmd].join("|")).join("~"); }
 
             function render(){
                 const q=$("#search").val().trim().toLowerCase(), mode=$("#sort-select").val();
@@ -696,6 +732,10 @@ def dashboard():
                     const y=window.scrollY;
                     const [d,t]=(payload.local_time||"").split(", "); $("#date-part").text(d||"--"); $("#time-part").text(t||"--");
                     $("#clients-count").text(payload.count||0);
+                    if(payload.error){ // chronyc failed: say so instead of showing an empty table
+                        $("#client-tbody").empty().append($("<tr>").append($('<td colspan="9" class="text-center">').text(payload.error)));
+                        cache=[]; lastHash=null; updateSummary(cache); return;
+                    }
                     const rows=payload.clients_parsed||[], h=computeHash(rows);
                     if(h!==lastHash){ cache=rows; render(); lastHash=h; } else { updateSummary(cache); }
                     if(window.scrollY!==y) window.scrollTo(0,y);
@@ -725,8 +765,8 @@ def dashboard():
             }
             function srcRowHTML(s){
                 const st=SRC_STATE[s.state]||[s.state,"st-ok"], none=s.last_rx===null;
-                return `<tr><td class="addr-cell">${s.name}</td><td><span class="src-state ${st[1]}">${st[0]}</span></td>
-                    <td>${MODE_TYPE[s.mode]||s.mode}</td><td class="td-num">${s.mode==="#"?"-":s.stratum}</td>
+                return `<tr><td class="addr-cell">${esc(s.name)}</td><td><span class="src-state ${st[1]}">${esc(st[0])}</span></td>
+                    <td>${esc(MODE_TYPE[s.mode]||s.mode)}</td><td class="td-num">${s.mode==="#"?"-":esc(s.stratum)}</td>
                     <td>${reachDots(s.reach)}</td><td class="td-num">${fmtAgo(s.last_rx)}</td>
                     <td class="td-num">${none?"-":fmtSec(s.offset,true)}</td><td class="td-num">${none?"-":fmtSec(s.error,false)}</td></tr>`;
             }
@@ -736,7 +776,7 @@ def dashboard():
             function applySync(p){
                 $("#sync-card").removeClass("lvl-ok lvl-warn lvl-bad").addClass("lvl-"+(p.level||"bad"));
                 $("#sync-title").text(p.title||"-"); $("#sync-detail").text(p.detail||"");
-                const t=p.tracking; if(!t) return;
+                const t=p.tracking; if(!t){ $("[id^=sm-]").text("-"); $("#src-tbody").empty(); return; }  // no stale values under an error
                 $("#sm-ref").text(t.ref_name&&t.ref_name!==t.ref_id ? t.ref_name : (t.ref_name||"-"));
                 $("#sm-stratum").text(t.stratum);
                 $("#sm-offset").text(fmtSec(t.system_offset,true)+(t.system_offset>=0?" ahead":" behind"));
@@ -780,7 +820,7 @@ def dashboard():
                 const names=[...new Set(pts.flatMap(p=>Object.keys(p.src)))].sort();
                 const srcSets=names.map(n=>{
                     const data=pts.map(p=>({x:p.t*1000, y: n in p.src ? us(p.src[n]) : null}));
-                    const vals=data.map(d=>Math.abs(d.y)).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
+                    const vals=data.filter(d=>d.y!==null).map(d=>Math.abs(d.y)).sort((a,b)=>a-b);
                     const median=vals.length?vals[Math.floor(vals.length/2)]:0;
                     // coarse sources (e.g. NMEA, ms-level) would flatten the rest; start them hidden
                     return ds(n, colorFor(n), data, {hidden: median>1000});
@@ -801,7 +841,8 @@ def dashboard():
                 $("#history-note").text(since+" · "+pts.length+" points, "+h.interval+" s each");
             }
             let lastHist=null;
-            function refreshHistory(){ if(typeof Chart==="undefined") return; $.getJSON("/sync/history",{range:histRange},function(h){ lastHist=h; buildCharts(h); }); }
+            let histGen=0;
+            function refreshHistory(){ if(typeof Chart==="undefined") return; const gen=++histGen; $.getJSON("/sync/history",{range:histRange},function(h){ if(gen!==histGen) return; lastHist=h; buildCharts(h); }); }  // a slower, older request must not overwrite a newer range
             $("#range-group").on("click","button",function(){ $("#range-group button").removeClass("active"); $(this).addClass("active"); histRange=parseInt($(this).data("range"),10); refreshHistory(); });
             $("#theme-toggle").on("change", function(){ if(lastHist) buildCharts(lastHist); });
 
@@ -811,7 +852,8 @@ def dashboard():
     </body>
     </html>
     """
-    return render_template_string(html)
+    return render_template_string(html, version=__version__)
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    # The Werkzeug debugger must not listen on all interfaces; set FLASK_DEBUG=1 for local development.
+    app.run(host="0.0.0.0", port=5000, debug=os.getenv("FLASK_DEBUG", "") == "1")

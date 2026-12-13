@@ -8,8 +8,8 @@
 <p align="center"><em>Time Information of Chrony Clients - Dashboard</em></p>
 
 <p align="center">
-  <a href="https://ticc-dash.org" target="_blank"><img src="https://img.shields.io/badge/website-ticc--dash.org-0ea5a5?style=flat-square"/></a>
-  <img src="https://img.shields.io/badge/version-3.0-blue?style=flat-square"/>
+  <a href="docs/index.md"><img src="https://img.shields.io/badge/docs-in%20this%20repo-0ea5a5?style=flat-square"/></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2026.12.14a-blue?style=flat-square"/></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-green?style=flat-square"/>
   <img src="https://img.shields.io/badge/license-MIT-yellow?style=flat-square"/>
 </p>
@@ -17,16 +17,27 @@
 A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. Built with Python (Flask) · Bootstrap 5 · Vanilla JS + AJAX (jQuery) · Chrony/chronyc · systemd
 
 **Formerly known as Chrony NTP Web Interface (V2) - now improved and rebranded as TICC-DASH.** 
+
+**Credits:** Originally created by [anoniemerd](https://github.com/anoniemerd), with container support contributed by
+[Venthe](https://github.com/venthe) ([#9](https://github.com/luuvasara/ticc-dash/pull/9)). Now maintained by
+[luuvasara](https://github.com/luuvasara); the repository moved here in December 2026. Questions about the app or the
+container image go to the [issues](https://github.com/luuvasara/ticc-dash/issues). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
+**Background:** TICC-DASH grew out of anoniemerd's Chrony NTP Web Interface, written because checking which clients use
+an NTP server meant opening an SSH session and running chronyc every time. Version 2 was announced on
+[r/selfhosted on 2025-08-16](https://www.reddit.com/r/selfhosted/comments/1mrrj0i/chrony_ntp_web_interface_v2/)
+([archived copy](https://web.archive.org/web/20250818020714/https://www.reddit.com/r/selfhosted/comments/1mrrj0i/chrony_ntp_web_interface_v2/)).
 ---
 
 ## 🔗 Quick links
 
-- 🌐 **Website:** <https://ticc-dash.org>
-- 📥 **Install guide:** <https://ticc-dash.org/install.html>
-- 🗑️ **Uninstall guide:** <https://ticc-dash.org/uninstall.html>
-- 📚 **Docs (how it works, service commands):** <https://ticc-dash.org/docs.html>
-- 🖼️ **Screenshots:** <https://ticc-dash.org/screenshots.html>
-- ℹ️ **About & background:** <https://ticc-dash.org/about.html>
+- 🌐 **Documentation:** [docs/](docs/index.md)
+- 📥 **Install guide:** [docs/install.md](docs/install.md)
+- 🗑️ **Uninstall guide:** [docs/uninstall.md](docs/uninstall.md)
+- 📚 **Docs (how it works, service commands):** [docs/docs.md](docs/docs.md)
+- 🖼️ **Screenshots:** [docs/screenshots.md](docs/screenshots.md)
+- ℹ️ **About & background:** [docs/about.md](docs/about.md)
 
 ---
 
@@ -55,7 +66,7 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 <img width="1912" height="975" alt="ticc-dash4" src="https://github.com/user-attachments/assets/8b25e76c-b0f0-458c-95c8-83d77eda3639" />
 
 
-> For more screenshots, see the screenshots page: <https://ticc-dash.org/screenshots.html>.
+> For more screenshots, see the screenshots page: [docs/screenshots.md](docs/screenshots.md).
 
 ---
 
@@ -64,7 +75,7 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 Installs into `/opt/ticc-dash` and runs automatically as a system service:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
 ```
 
 Then open the dashboard at:
@@ -73,17 +84,17 @@ Then open the dashboard at:
 http://<your-server-ip>:5000/
 ```
 
-> For more information see <https://ticc-dash.org/install.html>.
+> For more information see [docs/install.md](docs/install.md).
 
 ### 🧹 Uninstall
 
 Clean removal (service, files, and sudoers entry):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/uninstall_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/uninstall_ticc_dash.sh | bash
 ```
 
-Full uninstall notes: <https://ticc-dash.org/uninstall.html>.
+Full uninstall notes: [docs/uninstall.md](docs/uninstall.md).
 
 ---
 
@@ -97,7 +108,7 @@ Full uninstall notes: <https://ticc-dash.org/uninstall.html>.
 - Frontend uses small AJAX calls every second for live updates.
 - Sorting, filtering, and row expansion handled client‑side.
 
-Technical deep‑dive: <https://ticc-dash.org/docs.html>.
+Technical deep‑dive: [docs/docs.md](docs/docs.md).
 
 ---
 
@@ -134,7 +145,7 @@ sudo systemctl restart ticc-dash.service
 sudo journalctl -u ticc-dash.service -f
 ```
 
-More commands & explanations: <https://ticc-dash.org/docs.html#manage-the-systemd-service>.
+More commands & explanations: [docs/docs.md](docs/docs.md#manage-the-systemd-service).
 
 ---
 
@@ -152,7 +163,7 @@ sudo rm -rf ~/chrony_web
 
 2. Run the TICC‑DASH installer
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
 ```
 
 3. Then open the dashboard at:
@@ -170,7 +181,8 @@ The application can be configured using environment variables.
 |---|---|---|
 | `TZ` | `Etc/UTC` | Timezone used by the application. |
 | `CHRONY_USE_SUDO` | `true` | Whether to execute `chronyc` through `sudo`. Set to `false` when the container user can access the Chrony command socket directly. |
-| `CHRONY_SOCKET` | unset | Path to the Chrony Unix command socket. When set, `chronyc` is invoked with `-n -h <socket>`. |
+| `CHRONY_SOCKET` | unset | Path to the Chrony Unix command socket. When set, `chronyc` is invoked with `-h <socket> -n`. |
+| `CHRONY_RESOLVE_NAMES` | `true` | Look up client hostnames (reverse DNS, cached for an hour) and show them next to the IP address. Set to `false` to show IP addresses only. |
 | `SYNC_SAMPLE_INTERVAL` | `10` | Seconds between sync-history samples (offset, RMS offset, frequency, CPU temperature, per-source offsets). |
 | `SYNC_HISTORY_SECONDS` | `86400` | How much sync history to keep. History lives in memory and starts over when the service restarts. |
 | `CPU_TEMP_PATH` | `/sys/class/thermal/thermal_zone0/temp` | CPU temperature source, plotted against frequency error (crystal drift follows temperature). |
@@ -198,7 +210,7 @@ CHRONY_SOCKET: "/var/run/chrony/chronyd.sock"
 ```
 With this configuration, the application executes:
 
-`chronyc -n -h /var/run/chrony/chronyd.sock clients`
+`chronyc -h /var/run/chrony/chronyd.sock -n clients`
 
 ## Containers
 
@@ -209,9 +221,12 @@ docker build -t ticc-dash .
 docker run --rm -p 5000:5000 ticc-dash
 ```
 
-When running alongside a Chrony container, mount the Chrony runtime socket into the dashboard container:
+When running alongside a Chrony container, mount the Chrony runtime directory into the dashboard container:
 
-`docker run --rm -v /var/run/chrony:/var/run/chrony:ro -p 5000:5000 ticc-dash`
+`docker run --rm -v /var/run/chrony:/var/run/chrony -p 5000:5000 ticc-dash`
+
+The mount must be writable: `chronyc` creates its own reply socket next to `chronyd.sock`, so with a read-only mount
+it fails with "Read-only file system". The image expects the socket at `/var/run/chrony/chronyd.sock` (`CHRONY_SOCKET`).
 
 The container by default listens on port `5000`.
 
@@ -224,15 +239,13 @@ The container by default listens on port `5000`.
 | 🔒 Port already in use | Free port 5000 or put a reverse proxy (e.g., Nginx) in front |
 | 🧩 Missing logo | Ensure `ticc-dash-logo.png` exists under `/opt/ticc-dash/static/img/` |
 
-More tips: <https://ticc-dash.org/docs.html#troubleshooting>.
+More tips: [docs/docs.md](docs/docs.md#troubleshooting).
 
 ---
 
-## 👤 Author & License
+## 📄 License
 
-- Author: **Anoniemerd** — <https://github.com/anoniemerd>
-- Website: <https://ticc-dash.org>
-- Container support: **Venthe** - <https://github.com/venthe>
+- Documentation: [docs/](docs/index.md)
 
 Released under the **MIT License**.  
 © 2025 – TICC‑DASH Project.

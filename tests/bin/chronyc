@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Fake chronyc for the tests: prints fixed output for clients, tracking and sources.
+
+With -n, clients are listed by numeric address; without it, by the name chronyc would
+resolve (two addresses of one host resolve to the same name, as in issue #7).
+FAKE_CHRONYC_HOSTILE=1 adds a client and a source whose names carry HTML.
+"""
+import os
+import sys
+
+HOSTILE = os.getenv("FAKE_CHRONYC_HOSTILE") == "1"
+# Names without spaces: chronyc output is split on whitespace.
+HOSTILE_TAG = "<img/src/onerror=window.__xss=1>"
+HOSTILE_ATTR = 'x"onmouseover="window.__xss=2"x'
+
+CLIENTS = [  # (numeric, name, NTP, Drop, Int, Last)
+    ("192.0.2.10", "nas.example", 120, 0, 6, 12),
+    ("2001:db8::10", "nas.example", 80, 0, 6, 15),
+    ("192.0.2.20", "printer.example", 15, 2, 8, 200),
+]
+SOURCES = [  # chronyc -c sources: mode,state,name,stratum,poll,reach(octal),last_rx,offset,measured,error
+    "#,*,PPS,0,4,377,10,0.000000012,0.000000015,0.000000200",
+    "^,-,192.0.2.1,2,6,377,40,0.000120000,0.000130000,0.002000000",
+]
+if HOSTILE:
+    CLIENTS += [("192.0.2.66", HOSTILE_TAG, 5, 0, 10, 30), ("192.0.2.67", HOSTILE_ATTR, 5, 0, 10, 31)]
+    SOURCES += ["^,?,%s,3,6,1,99,0.001,0.001,0.01" % HOSTILE_TAG, "^,?,%s,3,6,1,99,0.001,0.001,0.01" % HOSTILE_ATTR]
+
+args = sys.argv[1:]
+cmd = args[-1] if args else ""
+if os.getenv("FAKE_CHRONYC_FAIL") == "1":
+    print("506 Cannot talk to daemon", file=sys.stderr)
+    sys.exit(1)
+if cmd == "clients":
+    num = "-n" in args
+    print("Hostname                      NTP   Drop Int IntL Last     Cmd   Drop Int  Last")
+    print("=" * 79)
+    for n, name, ntp, drop, iv, last in CLIENTS:
+        print(f"{(n if num else name):<25} {ntp:>8} {drop:>6} {iv:>3}   - {last:>5}       0      0   -     -")
+elif cmd == "tracking" and "-c" in args:
+    print("50505300,PPS,1,1765650000.0,-0.000000010,0.000000008,0.000000050,-12.345,0.001,0.010,0.000000001,0.000010000,16.0,Normal")
+elif cmd == "sources" and "-c" in args:
+    print("\n".join(SOURCES))
+else:
+    sys.exit("fake chronyc: unsupported arguments: %s" % " ".join(args))
