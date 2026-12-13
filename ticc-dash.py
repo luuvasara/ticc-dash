@@ -734,8 +734,8 @@ def dashboard():
             }
             function srcRowHTML(s){
                 const st=SRC_STATE[s.state]||[s.state,"st-ok"], none=s.last_rx===null;
-                return `<tr><td class="addr-cell">${s.name}</td><td><span class="src-state ${st[1]}">${st[0]}</span></td>
-                    <td>${MODE_TYPE[s.mode]||s.mode}</td><td class="td-num">${s.mode==="#"?"-":s.stratum}</td>
+                return `<tr><td class="addr-cell">${esc(s.name)}</td><td><span class="src-state ${st[1]}">${esc(st[0])}</span></td>
+                    <td>${esc(MODE_TYPE[s.mode]||s.mode)}</td><td class="td-num">${s.mode==="#"?"-":esc(s.stratum)}</td>
                     <td>${reachDots(s.reach)}</td><td class="td-num">${fmtAgo(s.last_rx)}</td>
                     <td class="td-num">${none?"-":fmtSec(s.offset,true)}</td><td class="td-num">${none?"-":fmtSec(s.error,false)}</td></tr>`;
             }
