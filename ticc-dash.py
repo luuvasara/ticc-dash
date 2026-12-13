@@ -817,4 +817,5 @@ def dashboard():
     return render_template_string(html)
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    # The Werkzeug debugger must not listen on all interfaces; set FLASK_DEBUG=1 for local development.
+    app.run(host="0.0.0.0", port=5000, debug=os.getenv("FLASK_DEBUG", "") == "1")
