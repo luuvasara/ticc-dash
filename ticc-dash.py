@@ -362,7 +362,7 @@ def dashboard():
                 --title-color:#8be1dd; --toolbar-bg: rgba(18,22,28,.65);
                 --toolbar-border: rgba(255,255,255,.12);
                 --pill-bg: rgba(255,255,255,.04); --pill-border: rgba(255,255,255,.08);
-                --info-bg: #0ea5e9; --info-btn-size: 22px;
+                
             }
             html[data-bs-theme="light"]{
                 --bg:#eef2f3; --card:#ffffff; --text-dim:#475569;
@@ -370,7 +370,7 @@ def dashboard():
                 --tile-bg: rgba(0,0,0,0.06); --detail-bg: rgba(0,0,0,0.03);
                 --title-color:#2c7a7b; --toolbar-bg: rgba(255,255,255,.85);
                 --toolbar-border: rgba(0,0,0,.12); --pill-bg: rgba(0,0,0,.03);
-                --pill-border: rgba(0,0,0,.08); --info-bg: #0284c7;
+                --pill-border: rgba(0,0,0,.08);
             }
 
             body { font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background: var(--bg); }
@@ -408,15 +408,9 @@ def dashboard():
             .slider::before{ content: ""; position: absolute; height: 18px; width: 18px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: .25s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
             .switch input:checked + .slider { background:#64748b; } .switch input:checked + .slider::before { transform: translateX(24px); }
             .ico{ width:18px; height:18px; opacity:.9; }
-            .info-wrap{ position: relative; }
-            .info-btn{ width: var(--info-btn-size); height: var(--info-btn-size); border-radius:50%; display:flex; align-items:center; justify-content:center;
-                background: var(--info-bg); color:#fff; font-weight:800; cursor:pointer; box-shadow: 0 3px 10px rgba(0,0,0,.2); user-select:none; line-height:1; }
-            .info-pop{ position:absolute; right: 0; top: 42px; min-width: 260px; max-width: 320px; background: var(--card); border: 1px solid var(--border);
-                color: inherit; border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 26px rgba(0,0,0,.28); display:none; z-index: 3000; }
-            .info-pop:after{ content:""; position:absolute; top:-8px; right: calc(var(--info-btn-size) / 2); width:0;height:0;
-                border-left:8px solid transparent; border-right:8px solid transparent; border-bottom:8px solid var(--card);
-                filter: drop-shadow(0 -1px 0 var(--border)); }
-            .info-pop a{ color: inherit; text-decoration: underline; }
+            .site-footer{ text-align:center; color: var(--text-dim); font-size:.8rem; line-height:1.6; margin: 28px auto 18px; padding: 0 12px; }
+            .site-footer a{ color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+            .site-footer .sep{ margin: 0 .35em; opacity:.7; }
 
             .subinfo { text-align:center; margin-bottom: 6px; line-height: 1.45rem; }
             .badge-clients { font-size: .95rem; border-radius: 999px; padding: .45rem .75rem; font-weight:700; }
@@ -501,13 +495,6 @@ def dashboard():
                 </svg>
                 <input type="checkbox" id="theme-toggle"><span class="slider"></span>
             </label>
-            <div class="info-wrap">
-                <div class="info-btn" id="infoBtn" title="Project info">i</div>
-                <div class="info-pop" id="infoPop">
-                    <strong>TICC-DASH</strong><br/>
-                    More information: <a href="https://github.com/luuvasara/ticc-dash/tree/main/docs" target="_blank" rel="noopener">documentation</a>
-                </div>
-            </div>
         </div>
 
         <div class="page">
@@ -626,6 +613,9 @@ def dashboard():
             </div>
         </div>
 
+        <footer class="site-footer">
+            ticc-dash {{ version }}<span class="sep">·</span>maintained by <a href="https://github.com/luuvasara" target="_blank" rel="noopener">luuvasara</a><span class="sep">·</span>originally created by <a href="https://github.com/anoniemerd" target="_blank" rel="noopener">anoniemerd</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash" target="_blank" rel="noopener">Source</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a><span class="sep">·</span><a href="https://github.com/luuvasara/ticc-dash/security/advisories/new" target="_blank" rel="noopener">Report a security issue</a>
+        </footer>
         <script>
             function applyTheme(theme){
                 $("html").attr("data-bs-theme", theme);
@@ -635,9 +625,6 @@ def dashboard():
             const savedTheme=localStorage.getItem(THEME_KEY)||"dark"; applyTheme(savedTheme);
             $("#theme-toggle").on("change", function(){ const t=this.checked?"dark":"light"; localStorage.setItem(THEME_KEY,t); applyTheme(t); });
 
-            const infoBtn=document.getElementById("infoBtn"), infoPop=document.getElementById("infoPop");
-            infoBtn.addEventListener("click",(e)=>{e.stopPropagation(); infoPop.style.display = infoPop.style.display==="block"?"none":"block";});
-            document.addEventListener("click",(e)=>{ if(!infoPop.contains(e.target) && e.target!==infoBtn){ infoPop.style.display="none"; } });
 
             function toInt(v){ const n=parseInt(v,10); return isNaN(n)?0:n; }
             function lastToSeconds(raw){
@@ -865,7 +852,7 @@ def dashboard():
     </body>
     </html>
     """
-    return render_template_string(html)
+    return render_template_string(html, version=__version__)
 
 if __name__ == "__main__":
     # The Werkzeug debugger must not listen on all interfaces; set FLASK_DEBUG=1 for local development.

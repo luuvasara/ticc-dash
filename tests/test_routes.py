@@ -57,3 +57,13 @@ def test_sync_status(app_module):
 def test_debugger_is_off_by_default(app_module):
     src = open(app_module.__file__).read()
     assert "debug=True" not in src
+
+
+def test_footer_shows_version_and_links(app_module):
+    html = app_module.app.test_client().get("/").data.decode()
+    assert 'class="site-footer"' in html
+    assert "ticc-dash " + app_module.__version__ in html
+    for link in ("https://github.com/luuvasara/ticc-dash/security/advisories/new",
+                 "https://github.com/luuvasara/ticc-dash/blob/main/CHANGELOG.md",
+                 "https://github.com/anoniemerd"):
+        assert 'href="%s" target="_blank" rel="noopener"' % link in html
