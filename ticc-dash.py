@@ -8,23 +8,59 @@ import json
 import threading
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 
 use_sudo = os.getenv("CHRONY_USE_SUDO", "true").lower() in ("true", "1")
 # Already root: sudo adds nothing, but would still log every call
 if use_sudo and os.geteuid() == 0:
     use_sudo = False
 chrony_socket = os.getenv("CHRONY_SOCKET")
+resolve_names = os.getenv("CHRONY_RESOLVE_NAMES", "true").lower() in ("true", "1")
 
 def chronyc_cmd(*args):
     cmd = ["chronyc"]
     if use_sudo:
         cmd.insert(0, "sudo")
     if chrony_socket:
-        cmd.extend(["-n", "-h", chrony_socket])
+        cmd.extend(["-h", chrony_socket])
+        if "-n" not in args:
+            cmd.append("-n")
     cmd.extend(args)
     return cmd
 
-command = chronyc_cmd("clients")
+# Clients are listed with -n: every row is keyed by its numeric address, which is unique.
+# Hostnames are looked up separately (below), so one host with an IPv4 and an IPv6 address
+# is two rows with the same name instead of two rows with the same key.
+command = chronyc_cmd("-n", "clients")
+
+# Reverse DNS cache. Lookups run in a small thread pool so a slow resolver never delays /data;
+# a client shows its hostname once the lookup has finished. Entries expire after NAME_TTL seconds.
+NAME_TTL = 3600
+_names = {}
+_pending = set()
+_names_lock = threading.Lock()
+_resolver = ThreadPoolExecutor(max_workers=4)
+
+def _lookup(ip):
+    try:
+        name = socket.gethostbyaddr(ip)[0]
+    except Exception:
+        name = ""
+    if name == ip:  # some resolvers (musl) return the address itself when there is no name
+        name = ""
+    with _names_lock:
+        _names[ip] = (name, time.monotonic() + NAME_TTL)
+        _pending.discard(ip)
+
+def hostname_for(ip):
+    if not resolve_names:
+        return ""
+    with _names_lock:
+        hit = _names.get(ip)
+        if (hit is None or hit[1] < time.monotonic()) and ip not in _pending:
+            _pending.add(ip)
+            _resolver.submit(_lookup, ip)
+        return hit[0] if hit else ""
 
 # Sync-status history: one sample every SYNC_SAMPLE_INTERVAL seconds, kept in memory
 # for SYNC_HISTORY_SECONDS (lost on restart).
@@ -50,7 +86,7 @@ def _is_ipv6(addr: str) -> bool:
     except OSError:
         return False
 
-def _parse_client_line(line: str, ip="-"):
+def _parse_client_line(line: str):
     parts = line.split()
     if not parts:
         return None
@@ -59,7 +95,8 @@ def _parse_client_line(line: str, ip="-"):
     def g(i): return f[i] if i < len(f) else ""
     return {
         "addr": addr,
-        "ip": ip,
+        "ip": addr,
+        "host": hostname_for(addr),
         "NTP": g(0),
         "Drop": g(1),
         "Int": g(2),
@@ -70,26 +107,18 @@ def _parse_client_line(line: str, ip="-"):
 
 def get_chrony_clients():
     try:
-        output = subprocess.check_output(command, universal_newlines=True)
-        numeric_command = command.copy()
-        numeric_command.insert(-1, "-n")
-        numeric_output = subprocess.check_output(numeric_command, universal_newlines=True)
+        output = subprocess.check_output(command, universal_newlines=True, timeout=5)
     except Exception as e:
         return [], 0, f"Error: {e}"
 
     lines = output.strip().split("\n")
-    numeric_lines = numeric_output.strip().split("\n")
     if len(lines) < 3:
         return [], 0, ""
 
     body = [ln.rstrip() for ln in lines[2:] if ln.strip() != ""]
-    numeric_body = [ln.rstrip() for ln in numeric_lines[2:] if ln.strip() != ""]
     parsed = []
-    for i, ln in enumerate(body):
-        ip = "-"
-        if i < len(numeric_body):
-            ip = (numeric_body[i].split() or ["-"])[0]
-        row = _parse_client_line(ln, ip)
+    for ln in body:
+        row = _parse_client_line(ln)
         if row:
             parsed.append(row)
     return parsed, len(parsed), ""
@@ -630,7 +659,7 @@ def dashboard():
             function ipTuple(a){ if(!/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(a)) return null; return a.split(".").map(n=>parseInt(n,10)); }
             function sortRows(rows, mode){
                 if(mode==="hostname"){
-                    rows.sort((a,b)=>(a.addr||"").toLowerCase().localeCompare((b.addr||"").toLowerCase()));
+                    rows.sort((a,b)=>{ const A=(a.host||"").toLowerCase(), B=(b.host||"").toLowerCase(); if(A&&!B) return -1; if(!A&&B) return 1; return A.localeCompare(B) || (a.addr||"").localeCompare(b.addr||""); });
                 }
                 else if(mode==="ip_order"){
                     rows.sort((a,b)=>{ const A=ipTuple(a.ip||""),B=ipTuple(b.ip||""); if(A&&B){ for(let i=0;i<4;i++){ if(A[i]!=B[i]) return A[i]-B[i]; } return 0; } if(A&&!B) return -1; if(!A&&B) return 1; return (a.ip||"").localeCompare(b.ip||""); });
@@ -656,7 +685,7 @@ def dashboard():
             function rowHTML(r){ const sev=severity(r), addr=r.addr||"", open=openSet.has(addr), caret=open?"▲":"▼"; return `
                 <tr class="client-row sev-${sev}" data-addr="${esc(addr)}">
                     <td class="caret-cell"><span class="caret">${caret}</span></td>
-                    <td class="addr-cell" title="${esc(addr)}">${iconForAddr(addr)}&nbsp; ${esc(addr)}</td>
+                    <td class="addr-cell" title="${esc(r.host||addr)}">${iconForAddr(addr)}&nbsp; ${esc(r.host||"-")}</td>
                     <td class="addr-cell">${esc(r.ip||"-")}</td>
                     <td class="text-center">${sevLabel(sev)}</td>
                     <td class="td-num">${esc(r.NTP||"-")}</td><td class="td-num">${esc(r.Drop||"-")}</td><td class="td-num">${esc(r.Cmd||"-")}</td><td class="td-num">${esc(r.Int||"-")}</td>
@@ -691,7 +720,7 @@ def dashboard():
             }
 
             let cache=[], lastHash="";
-            function computeHash(rows){ return rows.map(r=>[r.addr,r.NTP,r.Drop,r.Int,r.Last,r.Cmd].join("|")).join("~"); }
+            function computeHash(rows){ return rows.map(r=>[r.addr,r.host,r.NTP,r.Drop,r.Int,r.Last,r.Cmd].join("|")).join("~"); }
 
             function render(){
                 const q=$("#search").val().trim().toLowerCase(), mode=$("#sort-select").val();

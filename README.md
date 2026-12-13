@@ -171,6 +171,7 @@ The application can be configured using environment variables.
 | `TZ` | `Etc/UTC` | Timezone used by the application. |
 | `CHRONY_USE_SUDO` | `true` | Whether to execute `chronyc` through `sudo`. Set to `false` when the container user can access the Chrony command socket directly. |
 | `CHRONY_SOCKET` | unset | Path to the Chrony Unix command socket. When set, `chronyc` is invoked with `-n -h <socket>`. |
+| `CHRONY_RESOLVE_NAMES` | `true` | Look up client hostnames (reverse DNS, cached for an hour) and show them next to the IP address. Set to `false` to show IP addresses only. |
 | `SYNC_SAMPLE_INTERVAL` | `10` | Seconds between sync-history samples (offset, RMS offset, frequency, CPU temperature, per-source offsets). |
 | `SYNC_HISTORY_SECONDS` | `86400` | How much sync history to keep. History lives in memory and starts over when the service restarts. |
 | `CPU_TEMP_PATH` | `/sys/class/thermal/thermal_zone0/temp` | CPU temperature source, plotted against frequency error (crystal drift follows temperature). |
