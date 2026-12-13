@@ -170,7 +170,7 @@ The application can be configured using environment variables.
 |---|---|---|
 | `TZ` | `Etc/UTC` | Timezone used by the application. |
 | `CHRONY_USE_SUDO` | `true` | Whether to execute `chronyc` through `sudo`. Set to `false` when the container user can access the Chrony command socket directly. |
-| `CHRONY_SOCKET` | unset | Path to the Chrony Unix command socket. When set, `chronyc` is invoked with `-n -h <socket>`. |
+| `CHRONY_SOCKET` | unset | Path to the Chrony Unix command socket. When set, `chronyc` is invoked with `-h <socket> -n`. |
 | `CHRONY_RESOLVE_NAMES` | `true` | Look up client hostnames (reverse DNS, cached for an hour) and show them next to the IP address. Set to `false` to show IP addresses only. |
 | `SYNC_SAMPLE_INTERVAL` | `10` | Seconds between sync-history samples (offset, RMS offset, frequency, CPU temperature, per-source offsets). |
 | `SYNC_HISTORY_SECONDS` | `86400` | How much sync history to keep. History lives in memory and starts over when the service restarts. |
@@ -199,7 +199,7 @@ CHRONY_SOCKET: "/var/run/chrony/chronyd.sock"
 ```
 With this configuration, the application executes:
 
-`chronyc -n -h /var/run/chrony/chronyd.sock clients`
+`chronyc -h /var/run/chrony/chronyd.sock -n clients`
 
 ## Containers
 
@@ -210,9 +210,12 @@ docker build -t ticc-dash .
 docker run --rm -p 5000:5000 ticc-dash
 ```
 
-When running alongside a Chrony container, mount the Chrony runtime socket into the dashboard container:
+When running alongside a Chrony container, mount the Chrony runtime directory into the dashboard container:
 
-`docker run --rm -v /var/run/chrony:/var/run/chrony:ro -p 5000:5000 ticc-dash`
+`docker run --rm -v /var/run/chrony:/var/run/chrony -p 5000:5000 ticc-dash`
+
+The mount must be writable: `chronyc` creates its own reply socket next to `chronyd.sock`, so with a read-only mount
+it fails with "Read-only file system". The image expects the socket at `/var/run/chrony/chronyd.sock` (`CHRONY_SOCKET`).
 
 The container by default listens on port `5000`.
 

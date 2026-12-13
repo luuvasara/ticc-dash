@@ -12,7 +12,7 @@ COPY ticc-dash.py /server/
 COPY static /server/static
 
 ENV CHRONY_USE_SUDO=false
-ENV CHRONY_SOCKET=/var/run/chronyd.sock
+ENV CHRONY_SOCKET=/var/run/chrony/chronyd.sock
 
 ENTRYPOINT ["gunicorn", "ticc-dash:app"]
 CMD ["--bind", "0.0.0.0:5000"]
