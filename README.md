@@ -18,8 +18,11 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 
 **Formerly known as Chrony NTP Web Interface (V2) - now improved and rebranded as TICC-DASH.** 
 
-**Status:** maintained. Originally created by [Anoniemerd](https://github.com/anoniemerd); the repository moved to
-luuvasara/ticc-dash in December 2026. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+**Credits:** Originally created by [anoniemerd](https://github.com/anoniemerd), with container support contributed by
+[Venthe](https://github.com/venthe) ([#9](https://github.com/luuvasara/ticc-dash/pull/9)). Now maintained by
+[luuvasara](https://github.com/luuvasara); the repository moved here in December 2026. Questions about the app or the
+container image go to the [issues](https://github.com/luuvasara/ticc-dash/issues). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 **Background:** TICC-DASH grew out of anoniemerd's Chrony NTP Web Interface, written because checking which clients use
 an NTP server meant an SSH session and `sudo chronyc clients` every time. Version 2 was announced on
@@ -240,12 +243,9 @@ More tips: [docs/docs.md](docs/docs.md#troubleshooting).
 
 ---
 
-## 👤 Author & License
+## 📄 License
 
-- Originally created by: **Anoniemerd** — <https://github.com/anoniemerd>
-- Maintained by: **luuvasara** — <https://github.com/luuvasara>
 - Documentation: [docs/](docs/index.md)
-- Container support: **Venthe** - <https://github.com/venthe>
 
 Released under the **MIT License**.  
 © 2025 – TICC‑DASH Project.
