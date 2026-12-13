@@ -9,7 +9,7 @@ The command below downloads and runs the official installer from the GitHub repo
 1. Run the TICC-DASH installer:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
    ```
 
 2. After installation, open the dashboard at:
@@ -32,7 +32,7 @@ The command below downloads and runs the official installer from the GitHub repo
 2. Run the TICC-DASH installer:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
    ```
 
 3. After installation, open the dashboard at:

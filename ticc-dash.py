@@ -1,4 +1,5 @@
 # ticc-dash.py
+__version__ = "2026.12.14a"
 from flask import Flask, jsonify, render_template_string, request
 import subprocess
 import os
@@ -497,7 +498,7 @@ def dashboard():
                 <div class="info-btn" id="infoBtn" title="Project info">i</div>
                 <div class="info-pop" id="infoPop">
                     <strong>TICC-DASH</strong><br/>
-                    More information: <a href="https://github.com/anoniemerd/ticc-dash/tree/main/docs" target="_blank" rel="noopener">documentation</a>
+                    More information: <a href="https://github.com/luuvasara/ticc-dash/tree/main/docs" target="_blank" rel="noopener">documentation</a>
                 </div>
             </div>
         </div>
@@ -734,6 +735,10 @@ def dashboard():
                     const y=window.scrollY;
                     const [d,t]=(payload.local_time||"").split(", "); $("#date-part").text(d||"--"); $("#time-part").text(t||"--");
                     $("#clients-count").text(payload.count||0);
+                    if(payload.error){ // chronyc failed: say so instead of showing an empty table
+                        $("#client-tbody").empty().append($("<tr>").append($('<td colspan="9" class="text-center">').text(payload.error)));
+                        cache=[]; lastHash=null; updateSummary(cache); return;
+                    }
                     const rows=payload.clients_parsed||[], h=computeHash(rows);
                     if(h!==lastHash){ cache=rows; render(); lastHash=h; } else { updateSummary(cache); }
                     if(window.scrollY!==y) window.scrollTo(0,y);

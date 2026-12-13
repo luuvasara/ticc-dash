@@ -28,5 +28,5 @@ Formerly known as **Chrony NTP Web Interface (V2)** - now improved and rebranded
 Follow the one-line installer and be up and running in under a minute.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
 ```

@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="docs/index.md"><img src="https://img.shields.io/badge/docs-in%20this%20repo-0ea5a5?style=flat-square"/></a>
-  <img src="https://img.shields.io/badge/version-3.0-blue?style=flat-square"/>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2026.12.14a-blue?style=flat-square"/></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-green?style=flat-square"/>
   <img src="https://img.shields.io/badge/license-MIT-yellow?style=flat-square"/>
 </p>
@@ -17,6 +17,9 @@
 A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. Built with Python (Flask) · Bootstrap 5 · Vanilla JS + AJAX (jQuery) · Chrony/chronyc · systemd
 
 **Formerly known as Chrony NTP Web Interface (V2) - now improved and rebranded as TICC-DASH.** 
+
+**Status:** maintained. Originally created by [Anoniemerd](https://github.com/anoniemerd); the repository moved to
+luuvasara/ticc-dash in December 2026. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 ---
 
 ## 🔗 Quick links
@@ -64,7 +67,7 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 Installs into `/opt/ticc-dash` and runs automatically as a system service:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
 ```
 
 Then open the dashboard at:
@@ -80,7 +83,7 @@ http://<your-server-ip>:5000/
 Clean removal (service, files, and sudoers entry):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/uninstall_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/uninstall_ticc_dash.sh | bash
 ```
 
 Full uninstall notes: [docs/uninstall.md](docs/uninstall.md).
@@ -152,7 +155,7 @@ sudo rm -rf ~/chrony_web
 
 2. Run the TICC‑DASH installer
 ```bash
-curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/install_ticc_dash.sh | bash
+curl -fsSL https://raw.githubusercontent.com/luuvasara/ticc-dash/main/install_ticc_dash.sh | bash
 ```
 
 3. Then open the dashboard at:
@@ -234,7 +237,8 @@ More tips: [docs/docs.md](docs/docs.md#troubleshooting).
 
 ## 👤 Author & License
 
-- Author: **Anoniemerd** — <https://github.com/anoniemerd>
+- Originally created by: **Anoniemerd** — <https://github.com/anoniemerd>
+- Maintained by: **luuvasara** — <https://github.com/luuvasara>
 - Documentation: [docs/](docs/index.md)
 - Container support: **Venthe** - <https://github.com/venthe>
 
