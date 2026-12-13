@@ -497,7 +497,7 @@ def dashboard():
                 <div class="info-btn" id="infoBtn" title="Project info">i</div>
                 <div class="info-pop" id="infoPop">
                     <strong>TICC-DASH</strong><br/>
-                    More information: <a href="https://ticc-dash.org" target="_blank" rel="noopener">ticc-dash.org</a>
+                    More information: <a href="https://github.com/anoniemerd/ticc-dash/tree/main/docs" target="_blank" rel="noopener">documentation</a>
                 </div>
             </div>
         </div>

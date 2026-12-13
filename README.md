@@ -8,7 +8,7 @@
 <p align="center"><em>Time Information of Chrony Clients - Dashboard</em></p>
 
 <p align="center">
-  <a href="https://ticc-dash.org" target="_blank"><img src="https://img.shields.io/badge/website-ticc--dash.org-0ea5a5?style=flat-square"/></a>
+  <a href="docs/index.md"><img src="https://img.shields.io/badge/docs-in%20this%20repo-0ea5a5?style=flat-square"/></a>
   <img src="https://img.shields.io/badge/version-3.0-blue?style=flat-square"/>
   <img src="https://img.shields.io/badge/python-3.10%2B-green?style=flat-square"/>
   <img src="https://img.shields.io/badge/license-MIT-yellow?style=flat-square"/>
@@ -21,12 +21,12 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 
 ## 🔗 Quick links
 
-- 🌐 **Website:** <https://ticc-dash.org>
-- 📥 **Install guide:** <https://ticc-dash.org/install.html>
-- 🗑️ **Uninstall guide:** <https://ticc-dash.org/uninstall.html>
-- 📚 **Docs (how it works, service commands):** <https://ticc-dash.org/docs.html>
-- 🖼️ **Screenshots:** <https://ticc-dash.org/screenshots.html>
-- ℹ️ **About & background:** <https://ticc-dash.org/about.html>
+- 🌐 **Documentation:** [docs/](docs/index.md)
+- 📥 **Install guide:** [docs/install.md](docs/install.md)
+- 🗑️ **Uninstall guide:** [docs/uninstall.md](docs/uninstall.md)
+- 📚 **Docs (how it works, service commands):** [docs/docs.md](docs/docs.md)
+- 🖼️ **Screenshots:** [docs/screenshots.md](docs/screenshots.md)
+- ℹ️ **About & background:** [docs/about.md](docs/about.md)
 
 ---
 
@@ -55,7 +55,7 @@ A sleek, live‑updating web interface to monitor your **Chrony NTP clients**. B
 <img width="1912" height="975" alt="ticc-dash4" src="https://github.com/user-attachments/assets/8b25e76c-b0f0-458c-95c8-83d77eda3639" />
 
 
-> For more screenshots, see the screenshots page: <https://ticc-dash.org/screenshots.html>.
+> For more screenshots, see the screenshots page: [docs/screenshots.md](docs/screenshots.md).
 
 ---
 
@@ -73,7 +73,7 @@ Then open the dashboard at:
 http://<your-server-ip>:5000/
 ```
 
-> For more information see <https://ticc-dash.org/install.html>.
+> For more information see [docs/install.md](docs/install.md).
 
 ### 🧹 Uninstall
 
@@ -83,7 +83,7 @@ Clean removal (service, files, and sudoers entry):
 curl -fsSL https://raw.githubusercontent.com/anoniemerd/ticc-dash/main/uninstall_ticc_dash.sh | bash
 ```
 
-Full uninstall notes: <https://ticc-dash.org/uninstall.html>.
+Full uninstall notes: [docs/uninstall.md](docs/uninstall.md).
 
 ---
 
@@ -97,7 +97,7 @@ Full uninstall notes: <https://ticc-dash.org/uninstall.html>.
 - Frontend uses small AJAX calls every second for live updates.
 - Sorting, filtering, and row expansion handled client‑side.
 
-Technical deep‑dive: <https://ticc-dash.org/docs.html>.
+Technical deep‑dive: [docs/docs.md](docs/docs.md).
 
 ---
 
@@ -134,7 +134,7 @@ sudo systemctl restart ticc-dash.service
 sudo journalctl -u ticc-dash.service -f
 ```
 
-More commands & explanations: <https://ticc-dash.org/docs.html#manage-the-systemd-service>.
+More commands & explanations: [docs/docs.md](docs/docs.md#manage-the-systemd-service).
 
 ---
 
@@ -225,14 +225,14 @@ The container by default listens on port `5000`.
 | 🔒 Port already in use | Free port 5000 or put a reverse proxy (e.g., Nginx) in front |
 | 🧩 Missing logo | Ensure `ticc-dash-logo.png` exists under `/opt/ticc-dash/static/img/` |
 
-More tips: <https://ticc-dash.org/docs.html#troubleshooting>.
+More tips: [docs/docs.md](docs/docs.md#troubleshooting).
 
 ---
 
 ## 👤 Author & License
 
 - Author: **Anoniemerd** — <https://github.com/anoniemerd>
-- Website: <https://ticc-dash.org>
+- Documentation: [docs/](docs/index.md)
 - Container support: **Venthe** - <https://github.com/venthe>
 
 Released under the **MIT License**.  
