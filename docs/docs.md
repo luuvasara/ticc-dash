@@ -16,8 +16,9 @@
 ├── ticc-dash.py
 ├── venv/
 └── static/
-    └── img/
-        └── ticc-dash-logo.png
+    ├── img/
+    │   └── ticc-dash-logo.png
+    └── vendor/
 ```
 
 systemd unit: `/etc/systemd/system/ticc-dash.service`  
