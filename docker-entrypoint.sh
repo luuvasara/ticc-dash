@@ -10,7 +10,7 @@ dir=${sock%/*}
 
 if [ -n "$sock" ] && [ -n "$dir" ] && [ -d "$dir" ]; then
     if [ "$(id -u)" = 0 ]; then
-        owner=$(stat -c '%u:%g' "$dir")
+        owner=$(stat -L -c '%u:%g' "$dir")  # -L: the directory a symlink points to
         if [ "${owner%%:*}" != 0 ]; then
             echo "ticc-dash: running as $owner, the owner of $dir (chronyd's socket directory)" >&2
             exec su-exec "$owner" "$0" "$@"
