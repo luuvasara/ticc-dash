@@ -20,12 +20,13 @@ if [ -n "$sock" ] && [ -n "$dir" ] && [ -d "$dir" ]; then
     # test -w only looks at the mode bits).
     if ! python3 -c 'import os, sys; sys.exit(not os.access(sys.argv[1], os.W_OK | os.X_OK))' "$dir"; then
         echo "ticc-dash: WARNING: $dir is not writable for uid $(id -u); chronyc creates its reply socket there" \
-             "and will fail. Mount it read-write (no :ro)." >&2
+             "and will fail. Mount it read-write (no :ro), and with --user use the owner of $dir." >&2
     fi
 fi
 
-# A uid without a passwd entry gets HOME=/, where gunicorn cannot create its control socket (~/.gunicorn)
-if [ "$(id -u)" != 0 ] && ! python3 -c 'import os, sys; sys.exit(not os.access(sys.argv[1], os.W_OK))' "${HOME:-/}"; then
+# gunicorn creates its control socket in ~/.gunicorn. A uid without a passwd entry gets HOME=/, the image's chrony
+# user HOME=/dev/null; neither works, so use /tmp then.
+if [ "$(id -u)" != 0 ] && ! python3 -c 'import os, sys; h = sys.argv[1]; sys.exit(not (os.path.isdir(h) and os.access(h, os.W_OK)))' "${HOME:-/}"; then
     export HOME=/tmp
 fi
 

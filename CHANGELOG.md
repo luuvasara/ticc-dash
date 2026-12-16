@@ -2,6 +2,14 @@
 
 Versions are dates (yyyy.mm.dd plus a letter for more than one release on a day).
 
+## 2026.12.16b
+
+### Fixed
+- The container image could not read a chronyd running on the host ("Could not open connection to daemon", #8).
+  chronyd's socket directory is open only to its own user (on Debian and Ubuntu `_chrony`), and chronyc started as
+  root switches to the image's `chrony` user, which has a different uid. The image now starts the web server as the
+  user and group that own the mounted socket directory, and warns in the log when that directory is not writable.
+
 ## 2026.12.16a
 
 ### Fixed

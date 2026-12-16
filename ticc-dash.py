@@ -1,5 +1,5 @@
 # ticc-dash.py
-__version__ = "2026.12.16a"
+__version__ = "2026.12.16b"
 from flask import Flask, jsonify, render_template_string, request
 import subprocess
 import os

@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="docs/index.md"><img src="https://img.shields.io/badge/docs-in%20this%20repo-0ea5a5?style=flat-square"/></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2026.12.16a-blue?style=flat-square"/></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2026.12.16b-blue?style=flat-square"/></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-green?style=flat-square"/>
   <img src="https://img.shields.io/badge/license-MIT-yellow?style=flat-square"/>
 </p>
@@ -228,6 +228,10 @@ When running alongside a Chrony container, mount the Chrony runtime directory in
 
 The mount must be writable: `chronyc` creates its own reply socket next to `chronyd.sock`, so with a read-only mount
 it fails with "Read-only file system". The image expects the socket at `/var/run/chrony/chronyd.sock` (`CHRONY_SOCKET`).
+
+The same command works with chronyd running on the host (`-v /run/chrony:/var/run/chrony`). chronyd's socket directory
+is open only to chronyd's own user, so when the container starts as root it switches to the user and group that own
+that directory before starting the web server, and logs which ones it uses. With `--user` it runs as the given user.
 
 The container by default listens on port `5000`.
 
