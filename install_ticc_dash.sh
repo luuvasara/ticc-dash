@@ -70,20 +70,28 @@ ok "✅ Dependencies installed."
 
 # 2) Sudo for chronyc
 log "🔐 Configuring sudo permission for chronyc..."
-# The dashboard polls chronyc every second; without the Defaults line each poll
-# writes a sudo log line plus a PAM session open/close pair to the journal.
-if sudo test -f "$SUDOERS_FILE" && sudo grep -q "^$USER_NAME .*/usr/bin/chronyc" "$SUDOERS_FILE" \
-   && sudo grep -q "!log_allowed" "$SUDOERS_FILE"; then
+# The dashboard polls chronyc every second; with sudo (sudo.ws) the Defaults line stops each poll
+# from writing a sudo log line plus a PAM session open/close pair to the journal. sudo-rs (the
+# default sudo on Ubuntu 26.04) does not know these settings and rejects the whole file, so the
+# line is only written when the local visudo accepts it.
+SUDOERS_RULE="$USER_NAME ALL=(ALL) NOPASSWD: /usr/bin/chronyc"
+SUDOERS_QUIET='Defaults!/usr/bin/chronyc !log_allowed, !pam_session'
+SUDOERS_TMP="$(mktemp)"
+printf '%s\n' "$SUDOERS_QUIET" "$SUDOERS_RULE" > "$SUDOERS_TMP"
+if ! VISUDO_OUT="$(sudo visudo -cf "$SUDOERS_TMP" 2>&1)"; then
+  warn "ℹ️  This sudo does not accept the setting that keeps chronyc calls out of the log:"
+  printf '  %s\n' "$VISUDO_OUT"
+  echo "  (sudo-rs has no such setting.) Writing the rule without it; sudo may log each chronyc call."
+  printf '%s\n' "$SUDOERS_RULE" > "$SUDOERS_TMP"
+  run "sudo visudo -cf '$SUDOERS_TMP'"
+fi
+if sudo test -f "$SUDOERS_FILE" && sudo cmp -s "$SUDOERS_TMP" "$SUDOERS_FILE"; then
   ok "✅ Sudo rule already exists."
 else
-  SUDOERS_TMP="$(mktemp)"
-  printf '%s\n' 'Defaults!/usr/bin/chronyc !log_allowed, !pam_session' \
-    "$USER_NAME ALL=(ALL) NOPASSWD: /usr/bin/chronyc" > "$SUDOERS_TMP"
-  run "sudo visudo -cf '$SUDOERS_TMP'"
   run "sudo install -o root -g root -m 440 '$SUDOERS_TMP' '$SUDOERS_FILE'"
-  rm -f "$SUDOERS_TMP"
   ok "✅ Sudo rule added."
 fi
+rm -f "$SUDOERS_TMP"
 
 # 3) Project dir
 log "📁 Creating project directory at $APP_DIR..."
