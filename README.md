@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="docs/index.md"><img src="https://img.shields.io/badge/docs-in%20this%20repo-0ea5a5?style=flat-square"/></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2026.12.14a-blue?style=flat-square"/></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2026.12.16a-blue?style=flat-square"/></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-green?style=flat-square"/>
   <img src="https://img.shields.io/badge/license-MIT-yellow?style=flat-square"/>
 </p>
@@ -101,8 +101,9 @@ Full uninstall notes: [docs/uninstall.md](docs/uninstall.md).
 ## 🧠 How it works
 
 - Runs `chronyc clients` via `sudo` to collect live NTP client data (directly when the service runs as root).
-  The sudoers rule sets `!log_allowed, !pam_session` for `chronyc` only, so the once-a-second poll doesn't
-  write three log lines per call to the journal.
+  With sudo (sudo.ws) the sudoers rule sets `!log_allowed, !pam_session` for `chronyc` only, so the
+  once-a-second poll doesn't write three log lines per call to the journal. sudo-rs, the default sudo on
+  Ubuntu 26.04, has no such settings: there the installer writes the rule without them, and each call is logged.
 - Parses and groups hostnames, IPv4 and IPv6.
 - Exposes two endpoints: `/` (dashboard UI) and `/data` (JSON).
 - Frontend uses small AJAX calls every second for live updates.

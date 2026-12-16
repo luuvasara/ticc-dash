@@ -80,8 +80,9 @@ SUDOERS_TMP="$(mktemp)"
 printf '%s\n' "$SUDOERS_QUIET" "$SUDOERS_RULE" > "$SUDOERS_TMP"
 if ! VISUDO_OUT="$(sudo visudo -cf "$SUDOERS_TMP" 2>&1)"; then
   warn "ℹ️  This sudo does not accept the setting that keeps chronyc calls out of the log:"
-  printf '  %s\n' "$VISUDO_OUT"
-  echo "  (sudo-rs has no such setting.) Writing the rule without it; sudo may log each chronyc call."
+  printf '%s\n' "$VISUDO_OUT" | sed 's/^/  /'
+  echo "  (sudo-rs, the default sudo on Ubuntu 26.04, has no such setting.) Writing the rule without it;"
+  echo "  sudo may log each chronyc call."
   printf '%s\n' "$SUDOERS_RULE" > "$SUDOERS_TMP"
   run "sudo visudo -cf '$SUDOERS_TMP'"
 fi

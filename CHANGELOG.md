@@ -2,6 +2,13 @@
 
 Versions are dates (yyyy.mm.dd plus a letter for more than one release on a day).
 
+## 2026.12.16a
+
+### Fixed
+- The installer stopped at the sudo step on Ubuntu 26.04 ("unknown setting: 'log_allowed'", #18). Ubuntu 26.04 uses
+  sudo-rs, which does not support the settings that keep each chronyc call out of the journal. The installer now
+  adds them only when the local `visudo` accepts them; with sudo-rs each call is logged.
+
 ## 2026.12.14a
 
 ### Security
